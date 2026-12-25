@@ -136,6 +136,11 @@ function getSiteUrl(req) {
   return host ? `${proto}://${host}` : SITE_URL;
 }
 
+// Health check endpoint (for Render & UptimeRobot keep-alive)
+app.get("/health", (req, res) => {
+  res.json({ ok: true, uptime: Math.round(process.uptime()) });
+});
+
 // SEO: Dynamic robots.txt
 app.get("/robots.txt", (req, res) => {
   const baseUrl = getSiteUrl(req);
@@ -614,6 +619,16 @@ async function startServer() {
     console.log(`FlowerPoint Rewa running at ${SITE_URL}`);
     if (!process.env.RAZORPAY_KEY_ID) {
       console.log("Running in Demo Payment Mode. Add RAZORPAY_KEY_ID & RAZORPAY_KEY_SECRET in .env for live UPI/Card payments.");
+    }
+
+    // Keep-alive ping every 14 minutes in production when SITE_URL is public HTTPS
+    if (process.env.NODE_ENV === "production" && process.env.SITE_URL && process.env.SITE_URL.startsWith("https://")) {
+      const healthUrl = `${process.env.SITE_URL.replace(/\/$/, "")}/health`;
+      setInterval(() => {
+        fetch(healthUrl)
+          .then((r) => console.log(`Keep-alive ping ${healthUrl} -> ${r.status}`))
+          .catch((err) => console.warn("Keep-alive ping failed:", err.message));
+      }, 14 * 60 * 1000);
     }
   });
 }
