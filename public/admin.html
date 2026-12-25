@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Admin Orders – FlowerPoint Rewa</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <style>
+    .admin-wrap { padding: 2.5rem 0 4rem; }
+    .login-card { max-width: 400px; margin: 2rem auto; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.75rem; box-shadow: var(--shadow); }
+    .login-card input { width: 100%; padding: 0.65rem 0.85rem; border: 1px solid var(--border); border-radius: 10px; margin: 0.5rem 0 1rem; font-size: 1rem; }
+    .admin-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 1.5rem; }
+    .orders-list { display: grid; gap: 1rem; }
+    .order-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.25rem; box-shadow: 0 4px 12px rgba(0,0,0,0.04); }
+    .order-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem; border-bottom: 1px solid var(--border); padding-bottom: 0.75rem; margin-bottom: 0.75rem; }
+    .order-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; font-size: 0.92rem; }
+    .status-select { padding: 0.45rem 0.75rem; border-radius: 8px; border: 1px solid var(--border); font-weight: 600; background: var(--bg); }
+    .err-msg { color: var(--accent); font-size: 0.88rem; margin-top: 0.5rem; }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="/" class="brand">
+        <span class="brand-icon">🌷</span>
+        <div>
+          <span class="brand-name">FlowerPoint</span>
+          <span class="brand-city">Admin</span>
+        </div>
+      </a>
+      <div style="margin-left: auto; display: flex; gap: 0.75rem;">
+        <a href="/" class="btn-secondary">View Storefront</a>
+        <button type="button" id="logoutBtn" class="btn-primary" hidden>Logout</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container admin-wrap">
+    <section id="loginSection" class="login-card" hidden>
+      <h2>Admin Login</h2>
+      <p style="color: var(--muted); font-size: 0.9rem;">Sign in to view and update Rewa flower orders.</p>
+      <form id="loginForm">
+        <label for="adminPassword">Admin Password</label>
+        <input type="password" id="adminPassword" required placeholder="Enter ADMIN_PASSWORD" />
+        <button type="submit" class="btn-primary" style="width: 100%;">Sign In</button>
+        <p id="loginError" class="err-msg" hidden></p>
+      </form>
+    </section>
+
+    <section id="dashboardSection" hidden>
+      <div class="admin-bar">
+        <div>
+          <h1>Rewa Orders Dashboard</h1>
+          <p id="ordersSummary" style="color: var(--muted); margin: 0;">Loading orders...</p>
+        </div>
+        <button type="button" id="refreshOrdersBtn" class="btn-secondary">Refresh Orders</button>
+      </div>
+      <div id="ordersList" class="orders-list"></div>
+    </section>
+  </main>
+
+  <script src="/admin.js"></script>
+</body>
+</html>
