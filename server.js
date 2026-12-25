@@ -96,7 +96,10 @@ function calculateOrderTotals(items = [], addonIds = [], pincode = "") {
   }
 
   const pinInfo = REWA_PINCODES[String(pincode).trim()];
-  const deliveryFee = pinInfo ? pinInfo.deliveryFee : 49;
+  if (!pinInfo) {
+    throw new Error("Sorry, we only deliver within Rewa city and within 20 km (valid pincodes: 486001, 486002, 486003, 486005, 486006).");
+  }
+  const deliveryFee = pinInfo.deliveryFee;
   const total = subtotal + deliveryFee;
 
   return {
@@ -207,7 +210,7 @@ app.get("/api/check-pincode", (req, res) => {
     return res.json({
       deliverable: false,
       pincode,
-      message: `We currently deliver across Rewa (486001, 486002, 486003, 486005, 486006). Call us for special nearby deliveries!`
+      message: "Sorry, we only deliver within Rewa city and within 20 km (pincodes: 486001, 486002, 486003, 486005, 486006)."
     });
   }
 

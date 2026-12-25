@@ -26,6 +26,7 @@ const els = {
   addonsList: document.getElementById("addonsList"),
   checkoutForm: document.getElementById("checkoutForm"),
   checkoutPincode: document.getElementById("checkoutPincode"),
+  checkoutPincodeError: document.getElementById("checkoutPincodeError"),
   deliveryDate: document.getElementById("deliveryDate"),
   orderSummary: document.getElementById("orderSummary"),
   orderConfirmation: document.getElementById("orderConfirmation"),
@@ -219,16 +220,25 @@ function renderCart() {
   renderOrderSummary();
 }
 
-async function checkPincode(pin) {
+async function checkPincode(pin, syncCheckout = true) {
   const res = await fetch(`/api/check-pincode?pincode=${encodeURIComponent(pin)}`);
   const data = await res.json();
   els.pincodeStatus.textContent = data.deliverable ? `✓ ${data.message}` : `✕ ${data.message}`;
   els.pincodeStatus.className = `pincode-status ${data.deliverable ? "success" : "error"}`;
-  state.deliveryFee = data.deliverable ? data.deliveryFee : 49;
+  state.deliveryFee = data.deliverable ? data.deliveryFee : 0;
+  state.pincodeDeliverable = Boolean(data.deliverable);
+
   if (data.deliverable) {
-    els.checkoutPincode.value = pin;
+    els.checkoutPincodeError.hidden = true;
+    els.checkoutPincodeError.textContent = "";
+    if (syncCheckout) els.checkoutPincode.value = pin;
+  } else {
+    els.checkoutPincodeError.hidden = false;
+    els.checkoutPincodeError.textContent = data.message;
   }
+
   renderOrderSummary();
+  return data;
 }
 
 function openDrawer() {
@@ -273,6 +283,11 @@ async function finalizeOrder(verificationPayload) {
 
 els.checkoutForm.addEventListener("submit", async (e) => {
   e.preventDefault();
+  const pinCheck = await checkPincode(els.checkoutPincode.value, false);
+  if (!pinCheck.deliverable) {
+    els.checkoutPincode.focus();
+    return;
+  }
   const formData = new FormData(els.checkoutForm);
   const customer = Object.fromEntries(formData.entries());
   const payload = {
@@ -359,7 +374,12 @@ els.searchInput.addEventListener("input", () => {
 });
 
 els.checkPincodeBtn.addEventListener("click", () => checkPincode(els.pincodeInput.value));
-els.checkoutPincode.addEventListener("change", () => checkPincode(els.checkoutPincode.value));
+els.checkoutPincode.addEventListener("input", () => {
+  if (els.checkoutPincode.value.trim().length === 6) {
+    checkPincode(els.checkoutPincode.value, false);
+  }
+});
+els.checkoutPincode.addEventListener("change", () => checkPincode(els.checkoutPincode.value, false));
 els.openCartBtn.addEventListener("click", openDrawer);
 els.closeCartBtn.addEventListener("click", closeDrawer);
 els.drawerBackdrop.addEventListener("click", closeDrawer);
