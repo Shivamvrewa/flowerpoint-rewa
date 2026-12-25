@@ -3,15 +3,26 @@ require("dotenv").config();
 const express = require("express");
 const crypto = require("crypto");
 const path = require("path");
-const { REWA_PINCODES, PRODUCTS, ADDONS } = require("./data/products");
-const { initDb, saveOrder, listOrders, updateOrderStatus, savePendingOrder, consumePendingOrder } = require("./db");
+const { REWA_PINCODES, ADDONS } = require("./data/products");
+const {
+  initDb,
+  saveOrder,
+  listOrders,
+  updateOrderStatus,
+  savePendingOrder,
+  consumePendingOrder,
+  listProducts,
+  createProduct,
+  updateProduct,
+  deleteProduct
+} = require("./db");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 const SITE_URL = (process.env.SITE_URL || `http://localhost:${PORT}`).replace(/\/$/, "");
 const ALLOWED_STATUSES = ["Confirmed", "Preparing", "Out for Delivery", "Delivered", "Cancelled"];
 
-app.use(express.json());
+app.use(express.json({ limit: "3mb" }));
 app.use(express.static(path.join(__dirname, "public")));
 
 function getSessionSecret() {
@@ -66,16 +77,20 @@ function requireAdmin(req, res, next) {
   next();
 }
 
-function calculateOrderTotals(items = [], addonIds = [], pincode = "") {
+async function calculateOrderTotals(items = [], addonIds = [], pincode = "") {
   if (!Array.isArray(items) || items.length === 0) {
     throw new Error("Cart is empty.");
   }
 
+  const catalog = await listProducts();
   let subtotal = 0;
   const resolvedItems = items.map((entry) => {
-    const product = PRODUCTS.find((p) => p.id === entry.id);
+    const product = catalog.find((p) => p.id === entry.id);
     if (!product) {
       throw new Error(`Invalid product: ${entry.id}`);
+    }
+    if (product.inStock === false) {
+      throw new Error(`"${product.name}" is currently out of stock.`);
     }
     const qty = Math.max(1, Math.min(20, parseInt(entry.qty, 10) || 1));
     subtotal += product.price * qty;
@@ -170,31 +185,36 @@ app.get("/sitemap.xml", (req, res) => {
 });
 
 // API: Products & Addons
-app.get("/api/products", (req, res) => {
-  const { occasion, category, search } = req.query;
-  let filtered = PRODUCTS;
+app.get("/api/products", async (req, res) => {
+  try {
+    const { occasion, category, search } = req.query;
+    let filtered = await listProducts();
 
-  if (occasion && occasion !== "All") {
-    filtered = filtered.filter((p) =>
-      p.occasions.some((o) => o.toLowerCase() === occasion.toLowerCase())
-    );
-  }
-  if (category && category !== "All") {
-    filtered = filtered.filter(
-      (p) => p.category.toLowerCase() === category.toLowerCase()
-    );
-  }
-  if (search) {
-    const q = search.toLowerCase();
-    filtered = filtered.filter(
-      (p) =>
-        p.name.toLowerCase().includes(q) ||
-        p.description.toLowerCase().includes(q) ||
-        p.occasions.some((o) => o.toLowerCase().includes(q))
-    );
-  }
+    if (occasion && occasion !== "All") {
+      filtered = filtered.filter((p) =>
+        p.occasions.some((o) => o.toLowerCase() === occasion.toLowerCase())
+      );
+    }
+    if (category && category !== "All") {
+      filtered = filtered.filter(
+        (p) => p.category.toLowerCase() === category.toLowerCase()
+      );
+    }
+    if (search) {
+      const q = search.toLowerCase();
+      filtered = filtered.filter(
+        (p) =>
+          p.name.toLowerCase().includes(q) ||
+          p.description.toLowerCase().includes(q) ||
+          p.occasions.some((o) => o.toLowerCase().includes(q))
+      );
+    }
 
-  res.json({ products: filtered, addons: ADDONS });
+    res.json({ products: filtered, addons: ADDONS });
+  } catch (err) {
+    console.error("Failed to fetch products:", err);
+    res.status(500).json({ error: "Failed to load products." });
+  }
 });
 
 // API: Rewa Pincode Check
@@ -235,7 +255,7 @@ app.post("/api/orders/create-payment", async (req, res) => {
       return res.status(400).json({ error: "Please fill in all required delivery details." });
     }
 
-    const totals = calculateOrderTotals(items, addons, customer.pincode);
+    const totals = await calculateOrderTotals(items, addons, customer.pincode);
     const localOrderId = `FP-REWA-${Date.now().toString().slice(-6)}`;
     const keyId = process.env.RAZORPAY_KEY_ID;
     const keySecret = process.env.RAZORPAY_KEY_SECRET;
@@ -434,6 +454,124 @@ app.patch("/api/admin/orders/:orderId", requireAdmin, async (req, res) => {
   } catch (err) {
     console.error("Failed to update order:", err);
     res.status(500).json({ error: "Failed to update order." });
+  }
+});
+
+// Admin Product Management APIs
+function sanitizeImage(img) {
+  const s = String(img || "").trim();
+  if (!s) return "/images/red-roses.svg";
+  if (s.startsWith("/images/") || s.startsWith("https://") || s.startsWith("http://") || s.startsWith("data:image/")) {
+    return s;
+  }
+  return "/images/red-roses.svg";
+}
+
+app.get("/api/admin/products", requireAdmin, async (req, res) => {
+  try {
+    const products = await listProducts();
+    res.json({ products });
+  } catch (err) {
+    console.error("Failed to load admin products:", err);
+    res.status(500).json({ error: "Failed to load products." });
+  }
+});
+
+app.post("/api/admin/products", requireAdmin, async (req, res) => {
+  try {
+    const { name, category, occasions, price, originalPrice, badge, deliveryTag, description, image, inStock } = req.body;
+    if (!name || !String(name).trim()) {
+      return res.status(400).json({ error: "Product name is required." });
+    }
+    const parsedPrice = parseInt(price, 10);
+    if (!parsedPrice || parsedPrice < 1) {
+      return res.status(400).json({ error: "Valid price (₹) is required." });
+    }
+    const parsedOriginal = parseInt(originalPrice, 10) || parsedPrice;
+    const slug = String(name)
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")
+      .slice(0, 32);
+    const id = `${slug || "bouquet"}-${Date.now().toString().slice(-4)}`;
+
+    const occasionsList = Array.isArray(occasions)
+      ? occasions
+      : String(occasions || "Birthday, Anniversary")
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean);
+
+    const created = await createProduct({
+      id,
+      name: String(name).trim(),
+      category: String(category || "Bouquets").trim(),
+      occasions: occasionsList,
+      price: parsedPrice,
+      originalPrice: parsedOriginal,
+      badge: String(badge || "Fresh").trim(),
+      deliveryTag: String(deliveryTag || "Same-Day").trim(),
+      rating: 5.0,
+      reviews: 1,
+      image: sanitizeImage(image),
+      description: String(description || "").trim(),
+      inStock: inStock !== false
+    });
+
+    res.json({ success: true, product: created });
+  } catch (err) {
+    console.error("Failed to create product:", err);
+    res.status(500).json({ error: "Failed to create product." });
+  }
+});
+
+app.patch("/api/admin/products/:id", requireAdmin, async (req, res) => {
+  try {
+    const allowed = {};
+    const b = req.body || {};
+    if (b.name !== undefined) allowed.name = String(b.name).trim();
+    if (b.category !== undefined) allowed.category = String(b.category).trim();
+    if (b.occasions !== undefined) {
+      allowed.occasions = Array.isArray(b.occasions)
+        ? b.occasions
+        : String(b.occasions).split(",").map((s) => s.trim()).filter(Boolean);
+    }
+    if (b.price !== undefined) {
+      const p = parseInt(b.price, 10);
+      if (!p || p < 1) return res.status(400).json({ error: "Invalid price." });
+      allowed.price = p;
+    }
+    if (b.originalPrice !== undefined) {
+      const op = parseInt(b.originalPrice, 10);
+      if (op > 0) allowed.originalPrice = op;
+    }
+    if (b.badge !== undefined) allowed.badge = String(b.badge).trim();
+    if (b.deliveryTag !== undefined) allowed.deliveryTag = String(b.deliveryTag).trim();
+    if (b.description !== undefined) allowed.description = String(b.description).trim();
+    if (b.image !== undefined) allowed.image = sanitizeImage(b.image);
+    if (b.inStock !== undefined) allowed.inStock = Boolean(b.inStock);
+
+    const updated = await updateProduct(req.params.id, allowed);
+    if (!updated) {
+      return res.status(404).json({ error: "Product not found." });
+    }
+    res.json({ success: true, product: updated });
+  } catch (err) {
+    console.error("Failed to update product:", err);
+    res.status(500).json({ error: "Failed to update product." });
+  }
+});
+
+app.delete("/api/admin/products/:id", requireAdmin, async (req, res) => {
+  try {
+    const deleted = await deleteProduct(req.params.id);
+    if (!deleted) {
+      return res.status(404).json({ error: "Product not found." });
+    }
+    res.json({ success: true });
+  } catch (err) {
+    console.error("Failed to delete product:", err);
+    res.status(500).json({ error: "Failed to delete product." });
   }
 });
 

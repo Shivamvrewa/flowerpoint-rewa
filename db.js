@@ -1,9 +1,11 @@
 const { Pool } = require("pg");
 const fs = require("fs");
 const path = require("path");
+const { PRODUCTS: SEED_PRODUCTS } = require("./data/products");
 
 const ORDERS_FILE = path.join(__dirname, "data", "orders.json");
 const PENDING_FILE = path.join(__dirname, "data", "pending_orders.json");
+const PRODUCTS_FILE = path.join(__dirname, "data", "products.json");
 let pool = null;
 
 function usePostgres() {
@@ -56,7 +58,51 @@ async function initDb() {
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
   `);
-  console.log("Connected to PostgreSQL and verified orders & pending_orders tables.");
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS products (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      category TEXT NOT NULL DEFAULT 'Bouquets',
+      occasions JSONB NOT NULL DEFAULT '[]'::jsonb,
+      price INTEGER NOT NULL,
+      original_price INTEGER NOT NULL,
+      badge TEXT NOT NULL DEFAULT 'Fresh',
+      delivery_tag TEXT NOT NULL DEFAULT 'Same-Day',
+      rating NUMERIC(2,1) NOT NULL DEFAULT 4.9,
+      reviews INTEGER NOT NULL DEFAULT 1,
+      image TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      in_stock BOOLEAN NOT NULL DEFAULT TRUE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+  `);
+
+  const countRes = await db.query("SELECT COUNT(*)::int AS cnt FROM products");
+  if (countRes.rows[0].cnt === 0) {
+    for (const p of SEED_PRODUCTS) {
+      await db.query(
+        `INSERT INTO products (id, name, category, occasions, price, original_price, badge, delivery_tag, rating, reviews, image, description, in_stock)
+         VALUES ($1, $2, $3, $4::jsonb, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+         ON CONFLICT (id) DO NOTHING`,
+        [
+          p.id,
+          p.name,
+          p.category,
+          JSON.stringify(p.occasions || []),
+          p.price,
+          p.originalPrice || p.price,
+          p.badge || "Fresh",
+          p.deliveryTag || "Same-Day",
+          p.rating || 4.9,
+          p.reviews || 1,
+          p.image,
+          p.description || "",
+          p.inStock !== false
+        ]
+      );
+    }
+  }
+  console.log("Connected to PostgreSQL and verified orders, pending_orders & products tables.");
 }
 
 function readLocalOrders() {
@@ -221,11 +267,153 @@ async function consumePendingOrder(razorpayOrderId) {
   return found;
 }
 
+function readLocalProducts() {
+  try {
+    if (!fs.existsSync(PRODUCTS_FILE)) {
+      const seeded = SEED_PRODUCTS.map((p) => ({ ...p, inStock: true }));
+      fs.writeFileSync(PRODUCTS_FILE, JSON.stringify(seeded, null, 2), "utf8");
+      return seeded;
+    }
+    const raw = fs.readFileSync(PRODUCTS_FILE, "utf8");
+    return raw ? JSON.parse(raw) : [];
+  } catch (err) {
+    console.error("Failed to read local products:", err);
+    return SEED_PRODUCTS.map((p) => ({ ...p, inStock: true }));
+  }
+}
+
+function writeLocalProducts(products) {
+  fs.writeFileSync(PRODUCTS_FILE, JSON.stringify(products, null, 2), "utf8");
+}
+
+function mapRowToProduct(row) {
+  return {
+    id: row.id,
+    name: row.name,
+    category: row.category,
+    occasions: row.occasions || [],
+    price: Number(row.price),
+    originalPrice: Number(row.original_price),
+    badge: row.badge,
+    deliveryTag: row.delivery_tag,
+    rating: Number(row.rating),
+    reviews: Number(row.reviews),
+    image: row.image,
+    description: row.description,
+    inStock: Boolean(row.in_stock)
+  };
+}
+
+async function listProducts() {
+  if (usePostgres()) {
+    const db = getPool();
+    const res = await db.query("SELECT * FROM products ORDER BY created_at DESC");
+    return res.rows.map(mapRowToProduct);
+  }
+  return readLocalProducts();
+}
+
+async function getProductById(id) {
+  if (usePostgres()) {
+    const db = getPool();
+    const res = await db.query("SELECT * FROM products WHERE id = $1", [id]);
+    return res.rows[0] ? mapRowToProduct(res.rows[0]) : null;
+  }
+  return readLocalProducts().find((p) => p.id === id) || null;
+}
+
+async function createProduct(product) {
+  if (usePostgres()) {
+    const db = getPool();
+    const res = await db.query(
+      `INSERT INTO products (id, name, category, occasions, price, original_price, badge, delivery_tag, rating, reviews, image, description, in_stock)
+       VALUES ($1, $2, $3, $4::jsonb, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+       RETURNING *`,
+      [
+        product.id,
+        product.name,
+        product.category,
+        JSON.stringify(product.occasions || []),
+        product.price,
+        product.originalPrice,
+        product.badge,
+        product.deliveryTag,
+        product.rating || 5.0,
+        product.reviews || 1,
+        product.image,
+        product.description,
+        product.inStock !== false
+      ]
+    );
+    return mapRowToProduct(res.rows[0]);
+  }
+
+  const products = readLocalProducts();
+  products.unshift(product);
+  writeLocalProducts(products);
+  return product;
+}
+
+async function updateProduct(id, updates) {
+  if (usePostgres()) {
+    const existing = await getProductById(id);
+    if (!existing) return null;
+    const merged = { ...existing, ...updates };
+    const db = getPool();
+    const res = await db.query(
+      `UPDATE products
+       SET name = $1, category = $2, occasions = $3::jsonb, price = $4, original_price = $5,
+           badge = $6, delivery_tag = $7, image = $8, description = $9, in_stock = $10
+       WHERE id = $11 RETURNING *`,
+      [
+        merged.name,
+        merged.category,
+        JSON.stringify(merged.occasions || []),
+        merged.price,
+        merged.originalPrice,
+        merged.badge,
+        merged.deliveryTag,
+        merged.image,
+        merged.description,
+        Boolean(merged.inStock),
+        id
+      ]
+    );
+    return res.rows[0] ? mapRowToProduct(res.rows[0]) : null;
+  }
+
+  const products = readLocalProducts();
+  const idx = products.findIndex((p) => p.id === id);
+  if (idx === -1) return null;
+  products[idx] = { ...products[idx], ...updates };
+  writeLocalProducts(products);
+  return products[idx];
+}
+
+async function deleteProduct(id) {
+  if (usePostgres()) {
+    const db = getPool();
+    const res = await db.query("DELETE FROM products WHERE id = $1 RETURNING id", [id]);
+    return res.rowCount > 0;
+  }
+
+  const products = readLocalProducts();
+  const next = products.filter((p) => p.id !== id);
+  if (next.length === products.length) return false;
+  writeLocalProducts(next);
+  return true;
+}
+
 module.exports = {
   initDb,
   saveOrder,
   listOrders,
   updateOrderStatus,
   savePendingOrder,
-  consumePendingOrder
+  consumePendingOrder,
+  listProducts,
+  getProductById,
+  createProduct,
+  updateProduct,
+  deleteProduct
 };

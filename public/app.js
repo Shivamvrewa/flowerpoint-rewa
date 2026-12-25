@@ -75,11 +75,13 @@ function renderProducts() {
 
   els.productGrid.innerHTML = state.products
     .map(
-      (p) => `
-      <article class="product-card">
+      (p) => {
+        const outOfStock = p.inStock === false;
+        return `
+      <article class="product-card" style="${outOfStock ? "opacity: 0.78;" : ""}">
         <div class="product-media">
           <img src="${p.image}" alt="${p.name} - Online Flower Delivery Rewa" loading="lazy" />
-          <span class="product-badge">${p.badge}</span>
+          <span class="product-badge">${outOfStock ? "Out of Stock" : p.badge}</span>
         </div>
         <div class="product-body">
           <div class="product-meta">
@@ -93,13 +95,14 @@ function renderProducts() {
               <span class="price-now">${formatINR(p.price)}</span>
               <span class="price-old">${formatINR(p.originalPrice)}</span>
             </div>
-            <button type="button" class="btn-primary add-to-cart-btn" data-id="${p.id}">
-              Add to Cart
+            <button type="button" class="btn-primary add-to-cart-btn" data-id="${p.id}" ${outOfStock ? "disabled style='background:#9ca3af;cursor:not-allowed;'" : ""}>
+              ${outOfStock ? "Out of Stock" : "Add to Cart"}
             </button>
           </div>
         </div>
       </article>
-    `
+    `;
+      }
     )
     .join("");
 

@@ -4,19 +4,29 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex, nofollow" />
-  <title>Admin Orders – FlowerPoint Rewa</title>
+  <title>Admin Panel – FlowerPoint Rewa</title>
   <link rel="stylesheet" href="/styles.css" />
   <style>
-    .admin-wrap { padding: 2.5rem 0 4rem; }
+    .admin-wrap { padding: 2rem 0 4rem; }
     .login-card { max-width: 400px; margin: 2rem auto; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.75rem; box-shadow: var(--shadow); }
     .login-card input { width: 100%; padding: 0.65rem 0.85rem; border: 1px solid var(--border); border-radius: 10px; margin: 0.5rem 0 1rem; font-size: 1rem; }
-    .admin-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 1.5rem; }
-    .orders-list { display: grid; gap: 1rem; }
-    .order-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.25rem; box-shadow: 0 4px 12px rgba(0,0,0,0.04); }
+    .admin-tabs { display: flex; gap: 0.75rem; margin-bottom: 1.5rem; border-bottom: 1px solid var(--border); padding-bottom: 0.75rem; }
+    .admin-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 1.25rem; }
+    .orders-list, .admin-products-grid { display: grid; gap: 1rem; }
+    .admin-products-grid { grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); }
+    .order-card, .admin-prod-card, .add-product-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.25rem; box-shadow: 0 4px 12px rgba(0,0,0,0.04); }
+    .add-product-card { margin-bottom: 1.75rem; }
     .order-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem; border-bottom: 1px solid var(--border); padding-bottom: 0.75rem; margin-bottom: 0.75rem; }
     .order-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; font-size: 0.92rem; }
     .status-select { padding: 0.45rem 0.75rem; border-radius: 8px; border: 1px solid var(--border); font-weight: 600; background: var(--bg); }
     .err-msg { color: var(--accent); font-size: 0.88rem; margin-top: 0.5rem; }
+    .ok-msg { color: var(--leaf); font-size: 0.88rem; margin-top: 0.5rem; font-weight: 600; }
+    .prod-thumb { width: 100%; height: 160px; object-fit: cover; border-radius: 10px; background: var(--bg); margin-bottom: 0.75rem; }
+    .prod-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
+    .stock-pill { display: inline-block; padding: 0.2rem 0.6rem; border-radius: 999px; font-size: 0.75rem; font-weight: 700; }
+    .stock-in { background: var(--leaf-soft); color: var(--leaf); }
+    .stock-out { background: var(--accent-soft); color: var(--accent); }
+    .preview-img { width: 110px; height: 90px; object-fit: cover; border-radius: 10px; border: 1px solid var(--border); }
   </style>
 </head>
 <body>
@@ -39,7 +49,7 @@
   <main class="container admin-wrap">
     <section id="loginSection" class="login-card" hidden>
       <h2>Admin Login</h2>
-      <p style="color: var(--muted); font-size: 0.9rem;">Sign in to view and update Rewa flower orders.</p>
+      <p style="color: var(--muted); font-size: 0.9rem;">Sign in to manage Rewa orders and products.</p>
       <form id="loginForm">
         <label for="adminPassword">Admin Password</label>
         <input type="password" id="adminPassword" required placeholder="Enter ADMIN_PASSWORD" />
@@ -49,21 +59,96 @@
     </section>
 
     <section id="dashboardSection" hidden>
-      <div class="admin-bar">
-        <div>
-          <h1>Received Orders — Rewa</h1>
-          <p id="ordersSummary" style="color: var(--muted); margin: 0;">Loading orders...</p>
+      <div class="admin-tabs">
+        <button type="button" class="pill active" id="tabOrdersBtn">Received Orders</button>
+        <button type="button" class="pill" id="tabProductsBtn">Manage Products &amp; Stock</button>
+      </div>
+
+      <!-- Orders Tab -->
+      <div id="ordersTab">
+        <div class="admin-bar">
+          <div>
+            <h1>Received Orders — Rewa</h1>
+            <p id="ordersSummary" style="color: var(--muted); margin: 0;">Loading orders...</p>
+          </div>
+          <button type="button" id="refreshOrdersBtn" class="btn-secondary">Refresh Orders</button>
         </div>
-        <button type="button" id="refreshOrdersBtn" class="btn-secondary">Refresh Orders</button>
+        <div class="filter-pills" id="statusFilters" style="margin-bottom: 1.25rem;">
+          <button class="pill active" data-status="All">All</button>
+          <button class="pill" data-status="Confirmed">Confirmed</button>
+          <button class="pill" data-status="Preparing">Preparing</button>
+          <button class="pill" data-status="Out for Delivery">Out for Delivery</button>
+          <button class="pill" data-status="Delivered">Delivered</button>
+        </div>
+        <div id="ordersList" class="orders-list"></div>
       </div>
-      <div class="filter-pills" id="statusFilters" style="margin-bottom: 1.25rem;">
-        <button class="pill active" data-status="All">All</button>
-        <button class="pill" data-status="Confirmed">Confirmed</button>
-        <button class="pill" data-status="Preparing">Preparing</button>
-        <button class="pill" data-status="Out for Delivery">Out for Delivery</button>
-        <button class="pill" data-status="Delivered">Delivered</button>
+
+      <!-- Products Tab -->
+      <div id="productsTab" hidden>
+        <div class="add-product-card">
+          <h2>Add New Bouquet / Product</h2>
+          <form id="addProductForm" class="form-grid" style="margin-top: 1rem;">
+            <label>
+              Product Name *
+              <input type="text" name="name" required placeholder="e.g. 24 Red Roses Grand Bouquet" />
+            </label>
+            <label>
+              Category
+              <select name="category">
+                <option value="Roses">Roses</option>
+                <option value="Bouquets">Bouquets</option>
+                <option value="Exotic">Exotic</option>
+                <option value="Lilies">Lilies</option>
+                <option value="Combos">Combos</option>
+                <option value="Baskets">Baskets</option>
+              </select>
+            </label>
+            <label>
+              Selling Price (₹) *
+              <input type="number" name="price" min="1" required placeholder="e.g. 799" />
+            </label>
+            <label>
+              Original / MRP Price (₹)
+              <input type="number" name="originalPrice" min="1" placeholder="e.g. 999" />
+            </label>
+            <label>
+              Occasions (comma-separated)
+              <input type="text" name="occasions" value="Birthday, Anniversary, Romance" />
+            </label>
+            <label>
+              Badge &amp; Delivery Tag
+              <input type="text" name="badge" value="Fresh in Rewa" />
+            </label>
+            <label class="full-width">
+              Description
+              <textarea name="description" rows="2" placeholder="Describe the flowers, stems, and wrapping..."></textarea>
+            </label>
+            <label class="full-width">
+              Upload Product Image (JPG / PNG / WebP)
+              <input type="file" id="productImageFile" accept="image/*" />
+              <div style="display: flex; align-items: center; gap: 1rem; margin-top: 0.4rem;">
+                <img id="productImagePreview" class="preview-img" src="/images/red-roses.svg" alt="Preview" />
+                <span style="font-size: 0.82rem; color: var(--muted);">Optional: upload a photo from your phone or computer.</span>
+              </div>
+            </label>
+            <label class="full-width" style="flex-direction: row; align-items: center; gap: 0.5rem;">
+              <input type="checkbox" name="inStock" checked style="width: auto;" />
+              In Stock (Available for Rewa customers to order)
+            </label>
+            <div class="full-width">
+              <button type="submit" class="btn-primary">Add Product to Store</button>
+              <p id="addProductMsg" class="ok-msg" hidden></p>
+              <p id="addProductErr" class="err-msg" hidden></p>
+            </div>
+          </form>
+        </div>
+
+        <div class="admin-bar">
+          <h2>All Store Products</h2>
+          <button type="button" id="refreshProductsBtn" class="btn-secondary">Refresh Products</button>
+        </div>
+        <div id="adminProductsGrid" class="admin-products-grid"></div>
       </div>
-      <div id="ordersList" class="orders-list"></div>
     </section>
   </main>
 
