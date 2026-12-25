@@ -95,6 +95,10 @@
         <input type="search" id="searchInput" placeholder="Search roses, birthday bouquets, combos..." aria-label="Search flowers" />
       </div>
 
+      <button type="button" class="btn-secondary" id="openTrackBtn" style="white-space: nowrap;">
+        📦 Track Order
+      </button>
+
       <button class="cart-trigger" id="openCartBtn" aria-label="Open shopping cart">
         <span>🛒 Cart</span>
         <span class="cart-badge" id="cartCount">0</span>
@@ -288,6 +292,28 @@
         <button type="button" class="btn-primary" id="confirmDemoPayBtn">Simulate Successful UPI Payment</button>
         <button type="button" class="btn-secondary" id="cancelDemoPayBtn">Cancel</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Track Order Modal -->
+  <div class="modal-backdrop" id="trackOrderModal" hidden>
+    <div class="modal-card" style="width: min(460px, 94%);">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem;">
+        <h3 style="margin:0;">Track Your Flower Order</h3>
+        <button type="button" class="icon-btn" id="closeTrackBtn" aria-label="Close track order">✕</button>
+      </div>
+      <form id="trackOrderForm" class="form-grid" style="grid-template-columns: 1fr;">
+        <label>
+          Order ID *
+          <input type="text" id="trackOrderId" required placeholder="e.g. FP-REWA-123456" />
+        </label>
+        <label>
+          Sender or Recipient Phone *
+          <input type="tel" id="trackOrderPhone" required pattern="[0-9]{10}" placeholder="10-digit mobile number" />
+        </label>
+        <button type="submit" class="btn-primary">Check Order Status</button>
+      </form>
+      <div id="trackOrderResult" style="margin-top: 1rem;" hidden></div>
     </div>
   </div>
 

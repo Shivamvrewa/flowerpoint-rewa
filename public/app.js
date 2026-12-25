@@ -33,7 +33,14 @@ const els = {
   demoPayModal: document.getElementById("demoPayModal"),
   demoPayAmountText: document.getElementById("demoPayAmountText"),
   confirmDemoPayBtn: document.getElementById("confirmDemoPayBtn"),
-  cancelDemoPayBtn: document.getElementById("cancelDemoPayBtn")
+  cancelDemoPayBtn: document.getElementById("cancelDemoPayBtn"),
+  openTrackBtn: document.getElementById("openTrackBtn"),
+  closeTrackBtn: document.getElementById("closeTrackBtn"),
+  trackOrderModal: document.getElementById("trackOrderModal"),
+  trackOrderForm: document.getElementById("trackOrderForm"),
+  trackOrderId: document.getElementById("trackOrderId"),
+  trackOrderPhone: document.getElementById("trackOrderPhone"),
+  trackOrderResult: document.getElementById("trackOrderResult")
 };
 
 function saveCart() {
@@ -274,10 +281,12 @@ async function finalizeOrder(verificationPayload) {
   renderCart();
 
   const o = result.order;
+  localStorage.setItem("fp_rewa_last_order", JSON.stringify({ orderId: o.orderId, phone: o.customer?.senderPhone || "" }));
   els.orderConfirmation.hidden = false;
   els.orderConfirmation.innerHTML = `
     <h3>🎉 Order Confirmed for Rewa!</h3>
-    <p><strong>Order ID:</strong> ${o.orderId}</p>
+    <p><strong>Order ID:</strong> ${o.orderId} <small>(save this to track your order)</small></p>
+    <p><strong>Status:</strong> ${o.orderStatus || "Confirmed"}</p>
     <p><strong>Payment Status:</strong> ${o.paymentStatus} (${formatINR(o.total)})</p>
     <p><strong>Delivering to:</strong> ${o.customer.recipientName}, ${o.customer.address} (${o.customer.pincode})</p>
     <p><strong>Slot:</strong> ${o.customer.deliveryDate} • ${o.customer.deliverySlot}</p>
@@ -386,6 +395,48 @@ els.checkoutPincode.addEventListener("change", () => checkPincode(els.checkoutPi
 els.openCartBtn.addEventListener("click", openDrawer);
 els.closeCartBtn.addEventListener("click", closeDrawer);
 els.drawerBackdrop.addEventListener("click", closeDrawer);
+
+els.openTrackBtn.addEventListener("click", () => {
+  const last = JSON.parse(localStorage.getItem("fp_rewa_last_order") || "null");
+  if (last) {
+    if (!els.trackOrderId.value) els.trackOrderId.value = last.orderId || "";
+    if (!els.trackOrderPhone.value) els.trackOrderPhone.value = last.phone || "";
+  }
+  els.trackOrderModal.hidden = false;
+});
+
+els.closeTrackBtn.addEventListener("click", () => {
+  els.trackOrderModal.hidden = true;
+});
+
+els.trackOrderForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  els.trackOrderResult.hidden = false;
+  els.trackOrderResult.innerHTML = `<p>Checking order status...</p>`;
+
+  const orderId = els.trackOrderId.value.trim();
+  const phone = els.trackOrderPhone.value.trim();
+  const res = await fetch(
+    `/api/orders/track?orderId=${encodeURIComponent(orderId)}&phone=${encodeURIComponent(phone)}`
+  );
+  const data = await res.json();
+  if (!res.ok) {
+    els.trackOrderResult.innerHTML = `<p class="pincode-status error">✕ ${data.error || "Order not found."}</p>`;
+    return;
+  }
+
+  const o = data.order;
+  const itemsText = (o.items || []).map((i) => `${i.name} × ${i.qty}`).join(", ");
+  els.trackOrderResult.innerHTML = `
+    <div class="order-confirmation">
+      <p style="margin:0 0 0.4rem;"><strong>Order ${o.orderId}</strong></p>
+      <p style="margin:0 0 0.4rem; font-size:1.05rem;"><strong>Status:</strong> ${o.orderStatus}</p>
+      <p style="margin:0 0 0.3rem;"><strong>Items:</strong> ${itemsText}</p>
+      <p style="margin:0 0 0.3rem;"><strong>Total Paid:</strong> ${formatINR(o.total)} (${o.paymentStatus})</p>
+      <p style="margin:0;"><strong>Delivery:</strong> ${o.deliveryDate} • ${o.deliverySlot} (${o.pincode})</p>
+    </div>
+  `;
+});
 
 setDefaultDeliveryDate();
 loadCatalog();

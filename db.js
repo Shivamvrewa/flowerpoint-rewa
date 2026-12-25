@@ -197,6 +197,37 @@ async function updateOrderStatus(orderId, orderStatus) {
   return target;
 }
 
+function normalizePhone10(phone) {
+  const digits = String(phone || "").replace(/\D/g, "");
+  return digits.slice(-10);
+}
+
+async function findOrderForCustomer(orderId, phone) {
+  const cleanId = String(orderId || "").trim().toUpperCase();
+  const cleanPhone = normalizePhone10(phone);
+  if (!cleanId || cleanPhone.length !== 10) return null;
+
+  if (usePostgres()) {
+    const db = getPool();
+    const res = await db.query("SELECT * FROM orders WHERE UPPER(order_id) = $1", [cleanId]);
+    const row = res.rows[0];
+    if (!row) return null;
+    const order = mapRowToOrder(row);
+    const sender10 = normalizePhone10(order.customer?.senderPhone);
+    const recipient10 = normalizePhone10(order.customer?.recipientPhone);
+    if (sender10 !== cleanPhone && recipient10 !== cleanPhone) return null;
+    return order;
+  }
+
+  const orders = readLocalOrders();
+  const found = orders.find((o) => String(o.orderId || "").toUpperCase() === cleanId);
+  if (!found) return null;
+  const sender10 = normalizePhone10(found.customer?.senderPhone);
+  const recipient10 = normalizePhone10(found.customer?.recipientPhone);
+  if (sender10 !== cleanPhone && recipient10 !== cleanPhone) return null;
+  return found;
+}
+
 async function savePendingOrder(pending) {
   if (usePostgres()) {
     const db = getPool();
@@ -409,6 +440,7 @@ module.exports = {
   saveOrder,
   listOrders,
   updateOrderStatus,
+  findOrderForCustomer,
   savePendingOrder,
   consumePendingOrder,
   listProducts,

@@ -9,6 +9,7 @@ const {
   saveOrder,
   listOrders,
   updateOrderStatus,
+  findOrderForCustomer,
   savePendingOrder,
   consumePendingOrder,
   listProducts,
@@ -393,6 +394,38 @@ app.post("/api/orders/verify-payment", async (req, res) => {
     res.json({ success: true, order: orderRecord });
   } catch (err) {
     res.status(400).json({ error: err.message || "Failed to verify order." });
+  }
+});
+
+// API: Customer Order Status Tracking (requires Order ID + Phone)
+app.get("/api/orders/track", async (req, res) => {
+  try {
+    const { orderId, phone } = req.query;
+    if (!orderId || !phone) {
+      return res.status(400).json({ error: "Please enter both your Order ID and 10-digit Phone Number." });
+    }
+    const order = await findOrderForCustomer(orderId, phone);
+    if (!order) {
+      return res.status(404).json({ error: "No order found matching that Order ID and Phone Number." });
+    }
+    res.json({
+      order: {
+        orderId: order.orderId,
+        orderStatus: order.orderStatus || "Confirmed",
+        paymentStatus: order.paymentStatus,
+        createdAt: order.createdAt,
+        deliveryDate: order.customer?.deliveryDate,
+        deliverySlot: order.customer?.deliverySlot,
+        pincode: order.customer?.pincode,
+        recipientName: order.customer?.recipientName,
+        items: order.items,
+        addons: order.addons,
+        total: order.total
+      }
+    });
+  } catch (err) {
+    console.error("Track order error:", err);
+    res.status(500).json({ error: "Could not check order status." });
   }
 });
 
