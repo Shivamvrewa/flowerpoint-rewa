@@ -51,10 +51,17 @@
     <section id="dashboardSection" hidden>
       <div class="admin-bar">
         <div>
-          <h1>Rewa Orders Dashboard</h1>
+          <h1>Received Orders — Rewa</h1>
           <p id="ordersSummary" style="color: var(--muted); margin: 0;">Loading orders...</p>
         </div>
         <button type="button" id="refreshOrdersBtn" class="btn-secondary">Refresh Orders</button>
+      </div>
+      <div class="filter-pills" id="statusFilters" style="margin-bottom: 1.25rem;">
+        <button class="pill active" data-status="All">All</button>
+        <button class="pill" data-status="Confirmed">Confirmed</button>
+        <button class="pill" data-status="Preparing">Preparing</button>
+        <button class="pill" data-status="Out for Delivery">Out for Delivery</button>
+        <button class="pill" data-status="Delivered">Delivered</button>
       </div>
       <div id="ordersList" class="orders-list"></div>
     </section>

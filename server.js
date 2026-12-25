@@ -4,7 +4,7 @@ const express = require("express");
 const crypto = require("crypto");
 const path = require("path");
 const { REWA_PINCODES, PRODUCTS, ADDONS } = require("./data/products");
-const { initDb, saveOrder, listOrders, updateOrderStatus } = require("./db");
+const { initDb, saveOrder, listOrders, updateOrderStatus, savePendingOrder, consumePendingOrder } = require("./db");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -264,6 +264,17 @@ app.post("/api/orders/create-payment", async (req, res) => {
       }
 
       const rzpOrder = await rzpResponse.json();
+      await savePendingOrder({
+        razorpayOrderId: rzpOrder.id,
+        localOrderId,
+        customer,
+        items: totals.resolvedItems,
+        addons: totals.resolvedAddons,
+        subtotal: totals.subtotal,
+        deliveryFee: totals.deliveryFee,
+        total: totals.total
+      });
+
       return res.json({
         demoMode: false,
         keyId,
@@ -276,9 +287,21 @@ app.post("/api/orders/create-payment", async (req, res) => {
     }
 
     // Demo Payment Mode (works out of the box without Razorpay keys)
+    const demoOrderId = `order_demo_${Date.now()}`;
+    await savePendingOrder({
+      razorpayOrderId: demoOrderId,
+      localOrderId,
+      customer,
+      items: totals.resolvedItems,
+      addons: totals.resolvedAddons,
+      subtotal: totals.subtotal,
+      deliveryFee: totals.deliveryFee,
+      total: totals.total
+    });
+
     return res.json({
       demoMode: true,
-      razorpayOrderId: `order_demo_${Date.now()}`,
+      razorpayOrderId: demoOrderId,
       localOrderId,
       amount: totals.total * 100,
       currency: "INR",
@@ -294,20 +317,23 @@ app.post("/api/orders/verify-payment", async (req, res) => {
   try {
     const {
       demoMode,
-      localOrderId,
       razorpayOrderId,
       razorpayPaymentId,
-      razorpaySignature,
-      items,
-      addons,
-      customer
+      razorpaySignature
     } = req.body;
 
-    const totals = calculateOrderTotals(items, addons, customer.pincode);
+    const isLiveConfigured = Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET);
+    if (isLiveConfigured && demoMode) {
+      return res.status(403).json({ error: "Demo payment mode is disabled when live Razorpay is active." });
+    }
+
+    if (!razorpayOrderId) {
+      return res.status(400).json({ error: "Missing order reference." });
+    }
 
     if (!demoMode) {
       const keySecret = process.env.RAZORPAY_KEY_SECRET;
-      if (!keySecret || !razorpayOrderId || !razorpayPaymentId || !razorpaySignature) {
+      if (!keySecret || !razorpayPaymentId || !razorpaySignature) {
         return res.status(400).json({ error: "Missing payment verification details." });
       }
       const expectedSignature = crypto
@@ -320,18 +346,24 @@ app.post("/api/orders/verify-payment", async (req, res) => {
       }
     }
 
+    // Consume server-stored pending order so client cannot tamper with items, delivery fee, or price
+    const pending = await consumePendingOrder(razorpayOrderId);
+    if (!pending) {
+      return res.status(400).json({ error: "Order session expired or already processed." });
+    }
+
     const orderRecord = {
-      orderId: localOrderId,
+      orderId: pending.localOrderId,
       paymentId: razorpayPaymentId || `pay_demo_${Date.now()}`,
       paymentStatus: demoMode ? "PAID (DEMO)" : "PAID",
       orderStatus: "Confirmed",
       createdAt: new Date().toISOString(),
-      customer,
-      items: totals.resolvedItems,
-      addons: totals.resolvedAddons,
-      subtotal: totals.subtotal,
-      deliveryFee: totals.deliveryFee,
-      total: totals.total
+      customer: pending.customer,
+      items: pending.items,
+      addons: pending.addons,
+      subtotal: pending.subtotal,
+      deliveryFee: pending.deliveryFee,
+      total: pending.total
     };
 
     await saveOrder(orderRecord);

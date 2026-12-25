@@ -3,6 +3,7 @@ const fs = require("fs");
 const path = require("path");
 
 const ORDERS_FILE = path.join(__dirname, "data", "orders.json");
+const PENDING_FILE = path.join(__dirname, "data", "pending_orders.json");
 let pool = null;
 
 function usePostgres() {
@@ -42,7 +43,20 @@ async function initDb() {
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
   `);
-  console.log("Connected to PostgreSQL and verified orders table.");
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS pending_orders (
+      razorpay_order_id TEXT PRIMARY KEY,
+      local_order_id TEXT NOT NULL,
+      customer JSONB NOT NULL,
+      items JSONB NOT NULL,
+      addons JSONB NOT NULL DEFAULT '[]'::jsonb,
+      subtotal INTEGER NOT NULL,
+      delivery_fee INTEGER NOT NULL,
+      total INTEGER NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+  `);
+  console.log("Connected to PostgreSQL and verified orders & pending_orders tables.");
 }
 
 function readLocalOrders() {
@@ -137,9 +151,81 @@ async function updateOrderStatus(orderId, orderStatus) {
   return target;
 }
 
+async function savePendingOrder(pending) {
+  if (usePostgres()) {
+    const db = getPool();
+    await db.query(
+      `INSERT INTO pending_orders (razorpay_order_id, local_order_id, customer, items, addons, subtotal, delivery_fee, total)
+       VALUES ($1, $2, $3::jsonb, $4::jsonb, $5::jsonb, $6, $7, $8)
+       ON CONFLICT (razorpay_order_id) DO NOTHING`,
+      [
+        pending.razorpayOrderId,
+        pending.localOrderId,
+        JSON.stringify(pending.customer),
+        JSON.stringify(pending.items),
+        JSON.stringify(pending.addons || []),
+        pending.subtotal,
+        pending.deliveryFee,
+        pending.total
+      ]
+    );
+    return;
+  }
+
+  let map = {};
+  try {
+    if (fs.existsSync(PENDING_FILE)) {
+      map = JSON.parse(fs.readFileSync(PENDING_FILE, "utf8") || "{}");
+    }
+  } catch {
+    map = {};
+  }
+  map[pending.razorpayOrderId] = pending;
+  fs.writeFileSync(PENDING_FILE, JSON.stringify(map, null, 2), "utf8");
+}
+
+async function consumePendingOrder(razorpayOrderId) {
+  if (usePostgres()) {
+    const db = getPool();
+    const res = await db.query(
+      "DELETE FROM pending_orders WHERE razorpay_order_id = $1 RETURNING *",
+      [razorpayOrderId]
+    );
+    const row = res.rows[0];
+    if (!row) return null;
+    return {
+      razorpayOrderId: row.razorpay_order_id,
+      localOrderId: row.local_order_id,
+      customer: row.customer,
+      items: row.items,
+      addons: row.addons,
+      subtotal: row.subtotal,
+      deliveryFee: row.delivery_fee,
+      total: row.total
+    };
+  }
+
+  let map = {};
+  try {
+    if (fs.existsSync(PENDING_FILE)) {
+      map = JSON.parse(fs.readFileSync(PENDING_FILE, "utf8") || "{}");
+    }
+  } catch {
+    return null;
+  }
+  const found = map[razorpayOrderId] || null;
+  if (found) {
+    delete map[razorpayOrderId];
+    fs.writeFileSync(PENDING_FILE, JSON.stringify(map, null, 2), "utf8");
+  }
+  return found;
+}
+
 module.exports = {
   initDb,
   saveOrder,
   listOrders,
-  updateOrderStatus
+  updateOrderStatus,
+  savePendingOrder,
+  consumePendingOrder
 };

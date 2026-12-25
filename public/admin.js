@@ -6,9 +6,14 @@ const els = {
   loginError: document.getElementById("loginError"),
   logoutBtn: document.getElementById("logoutBtn"),
   refreshOrdersBtn: document.getElementById("refreshOrdersBtn"),
+  statusFilters: document.getElementById("statusFilters"),
   ordersSummary: document.getElementById("ordersSummary"),
   ordersList: document.getElementById("ordersList")
 };
+
+let cachedOrders = [];
+let cachedStatuses = ["Confirmed", "Preparing", "Out for Delivery", "Delivered", "Cancelled"];
+let activeStatusFilter = "All";
 
 function escapeHtml(str) {
   return String(str || "")
@@ -52,16 +57,27 @@ async function loadOrders() {
     return;
   }
   const data = await res.json();
-  const orders = data.orders || [];
-  const statuses = data.statuses || ["Confirmed", "Preparing", "Out for Delivery", "Delivered", "Cancelled"];
+  cachedOrders = data.orders || [];
+  cachedStatuses = data.statuses || cachedStatuses;
+  renderOrders();
+}
 
-  const revenue = orders.reduce((sum, o) => sum + Number(o.total || 0), 0);
-  els.ordersSummary.textContent = `${orders.length} total order(s) • Total Value: ${formatINR(revenue)}`;
+function renderOrders() {
+  const filtered =
+    activeStatusFilter === "All"
+      ? cachedOrders
+      : cachedOrders.filter((o) => (o.orderStatus || "Confirmed") === activeStatusFilter);
 
-  if (orders.length === 0) {
-    els.ordersList.innerHTML = `<div class="order-card">No orders yet. Once a customer pays, their order will appear here!</div>`;
+  const revenue = cachedOrders.reduce((sum, o) => sum + Number(o.total || 0), 0);
+  els.ordersSummary.textContent = `${cachedOrders.length} received order(s) • Total Value: ${formatINR(revenue)}`;
+
+  if (filtered.length === 0) {
+    els.ordersList.innerHTML = `<div class="order-card">No orders in "${escapeHtml(activeStatusFilter)}" status.</div>`;
     return;
   }
+
+  const orders = filtered;
+  const statuses = cachedStatuses;
 
   els.ordersList.innerHTML = orders
     .map((o) => {
@@ -155,5 +171,14 @@ els.logoutBtn.addEventListener("click", async () => {
 });
 
 els.refreshOrdersBtn.addEventListener("click", loadOrders);
+
+els.statusFilters.addEventListener("click", (e) => {
+  const btn = e.target.closest(".pill");
+  if (!btn) return;
+  els.statusFilters.querySelectorAll(".pill").forEach((p) => p.classList.remove("active"));
+  btn.classList.add("active");
+  activeStatusFilter = btn.dataset.status;
+  renderOrders();
+});
 
 checkSession();
