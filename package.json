@@ -1,0 +1,22 @@
+{
+  "name": "flowerpoint-rewa",
+  "version": "1.0.0",
+  "description": "Online Flower Delivery Website for Rewa with ordering, Razorpay payment integration, and Local SEO",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "keywords": [
+    "flower delivery",
+    "rewa",
+    "online flowers",
+    "florist",
+    "ecommerce"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2"
+  }
+}

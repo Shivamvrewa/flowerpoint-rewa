@@ -1,0 +1,368 @@
+const state = {
+  products: [],
+  addons: [],
+  cart: JSON.parse(localStorage.getItem("fp_rewa_cart") || "[]"),
+  selectedAddons: new Set(),
+  activeOccasion: "All",
+  searchQuery: "",
+  deliveryFee: 0,
+  pendingPaymentPayload: null
+};
+
+const els = {
+  productGrid: document.getElementById("productGrid"),
+  occasionFilters: document.getElementById("occasionFilters"),
+  searchInput: document.getElementById("searchInput"),
+  pincodeInput: document.getElementById("pincodeInput"),
+  checkPincodeBtn: document.getElementById("checkPincodeBtn"),
+  pincodeStatus: document.getElementById("pincodeStatus"),
+  cartCount: document.getElementById("cartCount"),
+  openCartBtn: document.getElementById("openCartBtn"),
+  closeCartBtn: document.getElementById("closeCartBtn"),
+  cartDrawer: document.getElementById("cartDrawer"),
+  drawerBackdrop: document.getElementById("drawerBackdrop"),
+  cartItemsContainer: document.getElementById("cartItemsContainer"),
+  addonsSection: document.getElementById("addonsSection"),
+  addonsList: document.getElementById("addonsList"),
+  checkoutForm: document.getElementById("checkoutForm"),
+  checkoutPincode: document.getElementById("checkoutPincode"),
+  deliveryDate: document.getElementById("deliveryDate"),
+  orderSummary: document.getElementById("orderSummary"),
+  orderConfirmation: document.getElementById("orderConfirmation"),
+  demoPayModal: document.getElementById("demoPayModal"),
+  demoPayAmountText: document.getElementById("demoPayAmountText"),
+  confirmDemoPayBtn: document.getElementById("confirmDemoPayBtn"),
+  cancelDemoPayBtn: document.getElementById("cancelDemoPayBtn")
+};
+
+function saveCart() {
+  localStorage.setItem("fp_rewa_cart", JSON.stringify(state.cart));
+}
+
+function formatINR(amount) {
+  return `₹${Number(amount).toLocaleString("en-IN")}`;
+}
+
+function setDefaultDeliveryDate() {
+  const today = new Date().toISOString().split("T")[0];
+  els.deliveryDate.min = today;
+  els.deliveryDate.value = today;
+}
+
+async function loadCatalog() {
+  const params = new URLSearchParams();
+  if (state.activeOccasion !== "All") params.set("occasion", state.activeOccasion);
+  if (state.searchQuery.trim()) params.set("search", state.searchQuery.trim());
+
+  const res = await fetch(`/api/products?${params.toString()}`);
+  const data = await res.json();
+  if (state.products.length === 0 && state.activeOccasion === "All" && !state.searchQuery) {
+    state.allProducts = data.products;
+  }
+  state.products = data.products;
+  state.addons = data.addons;
+  renderProducts();
+  renderAddons();
+  renderCart();
+}
+
+function renderProducts() {
+  if (state.products.length === 0) {
+    els.productGrid.innerHTML = `<p>No bouquets matched your filter. Try another occasion or search term.</p>`;
+    return;
+  }
+
+  els.productGrid.innerHTML = state.products
+    .map(
+      (p) => `
+      <article class="product-card">
+        <div class="product-media">
+          <img src="${p.image}" alt="${p.name} - Online Flower Delivery Rewa" loading="lazy" />
+          <span class="product-badge">${p.badge}</span>
+        </div>
+        <div class="product-body">
+          <div class="product-meta">
+            <span>★ ${p.rating} (${p.reviews})</span>
+            <span>⚡ ${p.deliveryTag}</span>
+          </div>
+          <h3>${p.name}</h3>
+          <p class="product-desc">${p.description}</p>
+          <div class="product-footer">
+            <div>
+              <span class="price-now">${formatINR(p.price)}</span>
+              <span class="price-old">${formatINR(p.originalPrice)}</span>
+            </div>
+            <button type="button" class="btn-primary add-to-cart-btn" data-id="${p.id}">
+              Add to Cart
+            </button>
+          </div>
+        </div>
+      </article>
+    `
+    )
+    .join("");
+
+  els.productGrid.querySelectorAll(".add-to-cart-btn").forEach((btn) => {
+    btn.addEventListener("click", () => addToCart(btn.dataset.id));
+  });
+}
+
+function renderAddons() {
+  els.addonsList.innerHTML = state.addons
+    .map(
+      (a) => `
+      <label class="addon-row">
+        <span>
+          <input type="checkbox" class="addon-checkbox" value="${a.id}" ${
+            state.selectedAddons.has(a.id) ? "checked" : ""
+          } />
+          ${a.name}
+        </span>
+        <strong>+${formatINR(a.price)}</strong>
+      </label>
+    `
+    )
+    .join("");
+
+  els.addonsList.querySelectorAll(".addon-checkbox").forEach((cb) => {
+    cb.addEventListener("change", () => {
+      if (cb.checked) state.selectedAddons.add(cb.value);
+      else state.selectedAddons.delete(cb.value);
+      renderOrderSummary();
+    });
+  });
+}
+
+function addToCart(productId) {
+  const catalog = state.allProducts || state.products;
+  const product = catalog.find((p) => p.id === productId);
+  if (!product) return;
+
+  const existing = state.cart.find((item) => item.id === productId);
+  if (existing) {
+    existing.qty += 1;
+  } else {
+    state.cart.push({ id: product.id, name: product.name, price: product.price, qty: 1 });
+  }
+  saveCart();
+  els.orderConfirmation.hidden = true;
+  renderCart();
+  openDrawer();
+}
+
+function updateQty(productId, delta) {
+  const item = state.cart.find((i) => i.id === productId);
+  if (!item) return;
+  item.qty += delta;
+  if (item.qty <= 0) {
+    state.cart = state.cart.filter((i) => i.id !== productId);
+  }
+  saveCart();
+  renderCart();
+}
+
+function computeTotals() {
+  const itemsSubtotal = state.cart.reduce((sum, item) => sum + item.price * item.qty, 0);
+  const addonsTotal = state.addons
+    .filter((a) => state.selectedAddons.has(a.id))
+    .reduce((sum, a) => sum + a.price, 0);
+  const subtotal = itemsSubtotal + addonsTotal;
+  const total = subtotal + state.deliveryFee;
+  return { subtotal, deliveryFee: state.deliveryFee, total };
+}
+
+function renderOrderSummary() {
+  const { subtotal, deliveryFee, total } = computeTotals();
+  els.orderSummary.innerHTML = `
+    <div class="summary-line"><span>Bouquets &amp; Add-ons</span><span>${formatINR(subtotal)}</span></div>
+    <div class="summary-line"><span>Rewa Delivery</span><span>${deliveryFee === 0 ? "FREE" : formatINR(deliveryFee)}</span></div>
+    <div class="summary-line summary-total"><span>Total Payable</span><span>${formatINR(total)}</span></div>
+  `;
+}
+
+function renderCart() {
+  const totalQty = state.cart.reduce((sum, item) => sum + item.qty, 0);
+  els.cartCount.textContent = totalQty;
+
+  if (state.cart.length === 0) {
+    els.cartItemsContainer.innerHTML = `<p>Your cart is empty. Pick a fresh bouquet for Rewa delivery!</p>`;
+    els.addonsSection.hidden = true;
+    els.checkoutForm.hidden = true;
+    return;
+  }
+
+  els.addonsSection.hidden = false;
+  els.checkoutForm.hidden = false;
+
+  els.cartItemsContainer.innerHTML = state.cart
+    .map(
+      (item) => `
+      <div class="cart-item">
+        <div>
+          <strong>${item.name}</strong>
+          <div>${formatINR(item.price)} each</div>
+        </div>
+        <div class="qty-controls">
+          <button type="button" data-id="${item.id}" data-delta="-1">−</button>
+          <span>${item.qty}</span>
+          <button type="button" data-id="${item.id}" data-delta="1">+</button>
+        </div>
+      </div>
+    `
+    )
+    .join("");
+
+  els.cartItemsContainer.querySelectorAll(".qty-controls button").forEach((btn) => {
+    btn.addEventListener("click", () => updateQty(btn.dataset.id, Number(btn.dataset.delta)));
+  });
+
+  renderOrderSummary();
+}
+
+async function checkPincode(pin) {
+  const res = await fetch(`/api/check-pincode?pincode=${encodeURIComponent(pin)}`);
+  const data = await res.json();
+  els.pincodeStatus.textContent = data.deliverable ? `✓ ${data.message}` : `✕ ${data.message}`;
+  els.pincodeStatus.className = `pincode-status ${data.deliverable ? "success" : "error"}`;
+  state.deliveryFee = data.deliverable ? data.deliveryFee : 49;
+  if (data.deliverable) {
+    els.checkoutPincode.value = pin;
+  }
+  renderOrderSummary();
+}
+
+function openDrawer() {
+  els.drawerBackdrop.hidden = false;
+  els.cartDrawer.classList.add("open");
+  els.cartDrawer.setAttribute("aria-hidden", "false");
+}
+
+function closeDrawer() {
+  els.drawerBackdrop.hidden = true;
+  els.cartDrawer.classList.remove("open");
+  els.cartDrawer.setAttribute("aria-hidden", "true");
+}
+
+async function finalizeOrder(verificationPayload) {
+  const res = await fetch("/api/orders/verify-payment", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(verificationPayload)
+  });
+  const result = await res.json();
+  if (!res.ok || !result.success) {
+    alert(result.error || "Payment verification failed.");
+    return;
+  }
+
+  state.cart = [];
+  state.selectedAddons.clear();
+  saveCart();
+  renderCart();
+
+  const o = result.order;
+  els.orderConfirmation.hidden = false;
+  els.orderConfirmation.innerHTML = `
+    <h3>🎉 Order Confirmed for Rewa!</h3>
+    <p><strong>Order ID:</strong> ${o.orderId}</p>
+    <p><strong>Payment Status:</strong> ${o.paymentStatus} (${formatINR(o.total)})</p>
+    <p><strong>Delivering to:</strong> ${o.customer.recipientName}, ${o.customer.address} (${o.customer.pincode})</p>
+    <p><strong>Slot:</strong> ${o.customer.deliveryDate} • ${o.customer.deliverySlot}</p>
+  `;
+}
+
+els.checkoutForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const formData = new FormData(els.checkoutForm);
+  const customer = Object.fromEntries(formData.entries());
+  const payload = {
+    items: state.cart.map((i) => ({ id: i.id, qty: i.qty })),
+    addons: Array.from(state.selectedAddons),
+    customer
+  };
+
+  const res = await fetch("/api/orders/create-payment", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    alert(data.error || "Could not initiate payment.");
+    return;
+  }
+
+  if (data.demoMode) {
+    state.pendingPaymentPayload = {
+      demoMode: true,
+      localOrderId: data.localOrderId,
+      razorpayOrderId: data.razorpayOrderId,
+      ...payload
+    };
+    els.demoPayAmountText.textContent = `Order ${data.localOrderId} — Total: ${formatINR(data.totals.total)}`;
+    els.demoPayModal.hidden = false;
+    return;
+  }
+
+  const options = {
+    key: data.keyId,
+    amount: data.amount,
+    currency: data.currency,
+    name: "FlowerPoint Rewa",
+    description: `Order ${data.localOrderId}`,
+    order_id: data.razorpayOrderId,
+    prefill: {
+      name: customer.senderName,
+      contact: customer.senderPhone
+    },
+    handler: async function (response) {
+      await finalizeOrder({
+        demoMode: false,
+        localOrderId: data.localOrderId,
+        razorpayOrderId: response.razorpay_order_id,
+        razorpayPaymentId: response.razorpay_payment_id,
+        razorpaySignature: response.razorpay_signature,
+        ...payload
+      });
+    }
+  };
+
+  const rzp = new window.Razorpay(options);
+  rzp.open();
+});
+
+els.confirmDemoPayBtn.addEventListener("click", async () => {
+  els.demoPayModal.hidden = true;
+  if (state.pendingPaymentPayload) {
+    await finalizeOrder(state.pendingPaymentPayload);
+    state.pendingPaymentPayload = null;
+  }
+});
+
+els.cancelDemoPayBtn.addEventListener("click", () => {
+  els.demoPayModal.hidden = true;
+  state.pendingPaymentPayload = null;
+});
+
+els.occasionFilters.addEventListener("click", (e) => {
+  const btn = e.target.closest(".pill");
+  if (!btn) return;
+  els.occasionFilters.querySelectorAll(".pill").forEach((p) => p.classList.remove("active"));
+  btn.classList.add("active");
+  state.activeOccasion = btn.dataset.occasion;
+  loadCatalog();
+});
+
+els.searchInput.addEventListener("input", () => {
+  state.searchQuery = els.searchInput.value;
+  loadCatalog();
+});
+
+els.checkPincodeBtn.addEventListener("click", () => checkPincode(els.pincodeInput.value));
+els.checkoutPincode.addEventListener("change", () => checkPincode(els.checkoutPincode.value));
+els.openCartBtn.addEventListener("click", openDrawer);
+els.closeCartBtn.addEventListener("click", closeDrawer);
+els.drawerBackdrop.addEventListener("click", closeDrawer);
+
+setDefaultDeliveryDate();
+loadCatalog();

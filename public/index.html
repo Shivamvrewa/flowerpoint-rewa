@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Online Flower Delivery in Rewa | Same-Day Bouquets – FlowerPoint Rewa</title>
+  <meta name="description" content="Order fresh flowers online in Rewa with 2-hour & same-day delivery. Shop red roses, birthday bouquets, orchids & chocolate combos across Civil Lines, Sirmour Chowk, Boda Bagh & APS University." />
+  <meta name="keywords" content="online flower delivery Rewa, flower shop Rewa, send flowers to Rewa, bouquet delivery Rewa, midnight flower delivery Rewa, FlowerPoint Rewa" />
+  <meta name="robots" content="index, follow" />
+
+  <!-- Open Graph / WhatsApp Preview -->
+  <meta property="og:title" content="Online Flower Delivery in Rewa | FlowerPoint Rewa" />
+  <meta property="og:description" content="Fresh hand-tied bouquets delivered across Rewa in 2 hours. Pay securely via UPI, Cards, or Net Banking." />
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="en_IN" />
+
+  <!-- Local SEO: Florist / LocalBusiness Structured Data for Google -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Florist",
+    "name": "FlowerPoint Rewa",
+    "description": "Online flower delivery in Rewa offering same-day and midnight delivery of fresh roses, lilies, orchids, and gift combos.",
+    "areaServed": {
+      "@type": "City",
+      "name": "Rewa",
+      "containedInPlace": {
+        "@type": "State",
+        "name": "Madhya Pradesh"
+      }
+    },
+    "address": {
+      "@type": "PostalAddress",
+      "streetAddress": "Civil Lines, near Shilpi Plaza",
+      "addressLocality": "Rewa",
+      "addressRegion": "MP",
+      "postalCode": "486001",
+      "addressCountry": "IN"
+    },
+    "priceRange": "₹599 - ₹1499",
+    "openingHours": "Mo-Su 08:00-22:00",
+    "currenciesAccepted": "INR",
+    "paymentAccepted": "UPI, Credit Card, Debit Card, Net Banking"
+  }
+  </script>
+
+  <!-- FAQ Schema for Google Rich Snippets -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "Do you offer same-day online flower delivery in Rewa?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes! FlowerPoint Rewa offers 2-hour and same-day flower delivery across Civil Lines, Sirmour Chowk, Shilpi Plaza, Narendra Nagar, APS University, and Boda Bagh for orders placed before 7:00 PM."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How can I pay for online flower delivery in Rewa?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "You can pay securely online using UPI (Google Pay, PhonePe, Paytm), Credit/Debit Cards, or Net Banking at checkout."
+        }
+      }
+    ]
+  }
+  </script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+  <script src="https://checkout.razorpay.com/v1/checkout.js" defer></script>
+</head>
+<body>
+  <div class="announcement-bar">
+    🌸 Same-Day &amp; 2-Hour Online Flower Delivery in <strong>Rewa</strong> • Free Delivery in 486001 &amp; 486002
+  </div>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="/" class="brand">
+        <span class="brand-icon">🌷</span>
+        <div>
+          <span class="brand-name">FlowerPoint</span>
+          <span class="brand-city">Rewa</span>
+        </div>
+      </a>
+
+      <div class="search-wrap">
+        <input type="search" id="searchInput" placeholder="Search roses, birthday bouquets, combos..." aria-label="Search flowers" />
+      </div>
+
+      <button class="cart-trigger" id="openCartBtn" aria-label="Open shopping cart">
+        <span>🛒 Cart</span>
+        <span class="cart-badge" id="cartCount">0</span>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <span class="eyebrow">Rewa's Trusted Online Florist</span>
+          <h1>Fresh Online Flower Delivery in Rewa</h1>
+          <p class="hero-sub">
+            Handcrafted bouquets delivered fresh to your loved ones in <strong>Civil Lines, Sirmour Chowk, APS University, Boda Bagh &amp; across Rewa</strong> within 2 hours.
+          </p>
+
+          <div class="pincode-box">
+            <label for="pincodeInput">Check Delivery in Your Rewa Area:</label>
+            <div class="pincode-row">
+              <input type="text" id="pincodeInput" maxlength="6" placeholder="Enter Rewa Pincode (e.g. 486001)" value="486001" />
+              <button type="button" id="checkPincodeBtn" class="btn-secondary">Check</button>
+            </div>
+            <p id="pincodeStatus" class="pincode-status success">
+              ✓ Free Same-Day Delivery available in Civil Lines, Sirmour Chowk, Shilpi Plaza!
+            </p>
+          </div>
+        </div>
+
+        <div class="hero-highlight">
+          <div class="highlight-card">
+            <div class="stat"><strong>2 Hrs</strong><span>Express Delivery</span></div>
+            <div class="stat"><strong>100%</strong><span>Fresh Farm Blooms</span></div>
+            <div class="stat"><strong>UPI / Card</strong><span>Instant Secure Pay</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="catalog" class="catalog-section">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <h2>Shop Fresh Bouquets &amp; Combos in Rewa</h2>
+            <p>Select an occasion or browse our bestselling arrangements</p>
+          </div>
+          <div class="filter-pills" id="occasionFilters">
+            <button class="pill active" data-occasion="All">All</button>
+            <button class="pill" data-occasion="Birthday">Birthday</button>
+            <button class="pill" data-occasion="Anniversary">Anniversary</button>
+            <button class="pill" data-occasion="Romance">Romance</button>
+            <button class="pill" data-occasion="Congratulations">Congratulations</button>
+            <button class="pill" data-occasion="Sympathy">Sympathy</button>
+          </div>
+        </div>
+
+        <div id="productGrid" class="product-grid" aria-live="polite">
+          <!-- Products rendered dynamically by app.js -->
+        </div>
+      </div>
+    </section>
+
+    <section id="areas-rewa" class="seo-section">
+      <div class="container seo-grid">
+        <div class="seo-card">
+          <h2>Areas We Deliver Flowers in Rewa</h2>
+          <p>Looking for <strong>online flower delivery in Rewa</strong>? Our local florists hand-deliver fresh bouquets across all major Rewa localities:</p>
+          <ul class="area-list">
+            <li><strong>486001:</strong> Civil Lines, Sirmour Chowk, Shilpi Plaza, College Chowk</li>
+            <li><strong>486002:</strong> APS University, Narendra Nagar, Ratahara</li>
+            <li><strong>486003:</strong> Boda Bagh, Chorhata, Vindhya Vihar</li>
+            <li><strong>486005 &amp; 486006:</strong> Rewa Fort, Ghoghar, Venkat Road, Saman, Urrahat</li>
+          </ul>
+        </div>
+        <div class="seo-card">
+          <h2>Frequently Asked Questions</h2>
+          <details open>
+            <summary>How fast can you deliver flowers in Rewa?</summary>
+            <p>We offer 2-hour express delivery and same-day delivery across Rewa for orders placed before 7:00 PM, plus midnight surprise slots.</p>
+          </details>
+          <details>
+            <summary>What payment methods are accepted?</summary>
+            <p>You can pay online instantly via UPI (PhonePe, GPay, Paytm), Debit/Credit Cards, or Net Banking.</p>
+          </details>
+          <details>
+            <summary>Can I add a personal message card?</summary>
+            <p>Yes! Every order lets you type a custom message that we print or handwrite on a gift card.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p><strong>FlowerPoint Rewa</strong> — Online Flower Delivery in Rewa, Madhya Pradesh (486001)</p>
+      <p class="footer-note">Same-Day Bouquets • Secure Online Payment • Freshness Guaranteed</p>
+      <nav class="footer-links" aria-label="Legal and Contact">
+        <a href="/contact.html">Contact Us</a>
+        <a href="/privacy-policy.html">Privacy Policy</a>
+        <a href="/terms.html">Terms &amp; Conditions</a>
+        <a href="/refund-policy.html">Refund &amp; Cancellation Policy</a>
+      </nav>
+    </div>
+  </footer>
+
+  <!-- Cart & Checkout Drawer -->
+  <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
+  <aside class="cart-drawer" id="cartDrawer" aria-hidden="true">
+    <div class="drawer-header">
+      <h3>Your Flower Order</h3>
+      <button type="button" class="icon-btn" id="closeCartBtn" aria-label="Close cart">✕</button>
+    </div>
+
+    <div class="drawer-body" id="drawerBody">
+      <div id="cartItemsContainer"></div>
+
+      <div id="addonsSection" class="addons-box" hidden>
+        <h4>Make It Extra Special</h4>
+        <div id="addonsList"></div>
+      </div>
+
+      <form id="checkoutForm" class="checkout-form" hidden>
+        <h4>Rewa Delivery &amp; Payment Details</h4>
+        <div class="form-grid">
+          <label>
+            Your Name *
+            <input type="text" name="senderName" required placeholder="e.g. Aarav Sharma" />
+          </label>
+          <label>
+            Your Phone (WhatsApp) *
+            <input type="tel" name="senderPhone" required pattern="[0-9]{10}" placeholder="10-digit mobile" />
+          </label>
+          <label>
+            Recipient Name *
+            <input type="text" name="recipientName" required placeholder="Who is receiving?" />
+          </label>
+          <label>
+            Recipient Phone *
+            <input type="tel" name="recipientPhone" required pattern="[0-9]{10}" placeholder="10-digit mobile" />
+          </label>
+          <label class="full-width">
+            Rewa Delivery Address *
+            <textarea name="address" rows="2" required placeholder="House/Flat No., Street, Landmark in Rewa"></textarea>
+          </label>
+          <label>
+            Rewa Pincode *
+            <input type="text" name="pincode" id="checkoutPincode" required maxlength="6" value="486001" />
+          </label>
+          <label>
+            Delivery Date *
+            <input type="date" name="deliveryDate" id="deliveryDate" required />
+          </label>
+          <label class="full-width">
+            Delivery Time Slot *
+            <select name="deliverySlot" required>
+              <option value="Express 2-Hour Delivery">Express 2-Hour Delivery</option>
+              <option value="Morning (9 AM - 12 PM)">Morning (9 AM - 12 PM)</option>
+              <option value="Afternoon (12 PM - 4 PM)">Afternoon (12 PM - 4 PM)</option>
+              <option value="Evening (4 PM - 8 PM)">Evening (4 PM - 8 PM)</option>
+              <option value="Midnight Surprise (11:30 PM - 12:30 AM)">Midnight Surprise (11:30 PM - 12:30 AM)</option>
+            </select>
+          </label>
+          <label class="full-width">
+            Message on Card (Optional)
+            <input type="text" name="cardMessage" maxlength="140" placeholder="Happy Birthday! Wishing you lots of joy..." />
+          </label>
+        </div>
+
+        <div class="order-summary" id="orderSummary"></div>
+
+        <button type="submit" class="btn-primary pay-btn" id="payNowBtn">
+          Proceed to Pay
+        </button>
+      </form>
+
+      <div id="orderConfirmation" class="order-confirmation" hidden></div>
+    </div>
+  </aside>
+
+  <!-- Demo Payment Modal (used when Razorpay keys are not yet configured) -->
+  <div class="modal-backdrop" id="demoPayModal" hidden>
+    <div class="modal-card">
+      <h3>Simulated Online Payment (Demo Mode)</h3>
+      <p id="demoPayAmountText"></p>
+      <p class="demo-note">
+        Add your <code>RAZORPAY_KEY_ID</code> &amp; <code>RAZORPAY_KEY_SECRET</code> in <code>.env</code> to switch to live UPI / Card payments.
+      </p>
+      <div class="modal-actions">
+        <button type="button" class="btn-primary" id="confirmDemoPayBtn">Simulate Successful UPI Payment</button>
+        <button type="button" class="btn-secondary" id="cancelDemoPayBtn">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
