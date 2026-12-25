@@ -75,37 +75,60 @@ function calculateOrderTotals(items = [], addonIds = [], pincode = "") {
   };
 }
 
+function getSiteUrl(req) {
+  if (process.env.SITE_URL) {
+    return process.env.SITE_URL.replace(/\/$/, "");
+  }
+  const proto = (req.headers["x-forwarded-proto"] || req.protocol || "http").split(",")[0].trim();
+  const host = req.get("host");
+  return host ? `${proto}://${host}` : SITE_URL;
+}
+
 // SEO: Dynamic robots.txt
 app.get("/robots.txt", (req, res) => {
+  const baseUrl = getSiteUrl(req);
   res.type("text/plain");
   res.send(
-    `User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${SITE_URL}/sitemap.xml\n`
+    `User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${baseUrl}/sitemap.xml\n`
   );
 });
 
 // SEO: Dynamic sitemap.xml for Google Search Console
 app.get("/sitemap.xml", (req, res) => {
+  const baseUrl = getSiteUrl(req);
   const today = new Date().toISOString().split("T")[0];
   res.type("application/xml");
   res.send(`<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>${SITE_URL}/</loc>
+    <loc>${baseUrl}/</loc>
     <lastmod>${today}</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>${SITE_URL}/#catalog</loc>
+    <loc>${baseUrl}/contact.html</loc>
     <lastmod>${today}</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.9</priority>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
   </url>
   <url>
-    <loc>${SITE_URL}/#areas-rewa</loc>
+    <loc>${baseUrl}/privacy-policy.html</loc>
     <lastmod>${today}</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
+    <changefreq>monthly</changefreq>
+    <priority>0.5</priority>
+  </url>
+  <url>
+    <loc>${baseUrl}/terms.html</loc>
+    <lastmod>${today}</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.5</priority>
+  </url>
+  <url>
+    <loc>${baseUrl}/refund-policy.html</loc>
+    <lastmod>${today}</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.5</priority>
   </url>
 </urlset>`);
 });
