@@ -39,6 +39,16 @@ function formatINR(n) {
   return `₹${Number(n || 0).toLocaleString("en-IN")}`;
 }
 
+function normalizePhone10(phone) {
+  return String(phone || "").replace(/\D/g, "").slice(-10);
+}
+
+function buildCustomerMessage(order) {
+  const status = order.orderStatus || "Confirmed";
+  const siteUrl = window.location.origin;
+  return `Hello ${order.customer?.senderName || "Customer"}, your FlowerPoint Rewa order *${order.orderId}* is now *${status}*.\nDelivery: ${order.customer?.deliveryDate || ""} (${order.customer?.deliverySlot || ""})\nTrack your order anytime at: ${siteUrl}`;
+}
+
 function compressImageToDataUrl(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -155,6 +165,16 @@ function renderOrders() {
               ${escapeHtml(o.customer?.senderName)} (${escapeHtml(o.customer?.senderPhone)})<br/>
               Slot: ${escapeHtml(o.customer?.deliveryDate)} • ${escapeHtml(o.customer?.deliverySlot)}
               ${o.customer?.cardMessage ? `<br/>Card: "${escapeHtml(o.customer.cardMessage)}"` : ""}
+              <div style="display:flex; flex-wrap:wrap; gap:0.5rem; margin-top:0.6rem;">
+                <a class="btn-secondary" style="text-decoration:none; font-size:0.82rem; padding:0.4rem 0.75rem;" target="_blank" rel="noopener"
+                   href="https://wa.me/91${normalizePhone10(o.customer?.senderPhone)}?text=${encodeURIComponent(buildCustomerMessage(o))}">
+                  📲 WhatsApp Customer
+                </a>
+                <a class="btn-secondary" style="text-decoration:none; font-size:0.82rem; padding:0.4rem 0.75rem;"
+                   href="sms:+91${normalizePhone10(o.customer?.senderPhone)}?body=${encodeURIComponent(buildCustomerMessage(o).replace(/\*/g, ""))}">
+                  💬 SMS Customer
+                </a>
+              </div>
             </div>
           </div>
         </article>
@@ -173,8 +193,8 @@ function renderOrders() {
       });
       if (!updateRes.ok) {
         alert("Could not update order status.");
-        await loadOrders();
       }
+      await loadOrders();
     });
   });
 }
