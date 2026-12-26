@@ -502,6 +502,7 @@ app.get("/api/auth/config", (req, res) => {
 });
 
 app.get("/api/auth/me", (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
   res.json({ user: getAuthenticatedUser(req) });
 });
 
@@ -528,7 +529,11 @@ app.post("/api/auth/google", async (req, res) => {
 });
 
 app.post("/api/auth/logout", (req, res) => {
-  res.setHeader("Set-Cookie", "fp_user_session=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0");
+  const isProd = process.env.NODE_ENV === "production";
+  res.setHeader(
+    "Set-Cookie",
+    `fp_user_session=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT${isProd ? "; Secure" : ""}`
+  );
   res.json({ success: true });
 });
 
@@ -580,6 +585,7 @@ app.get("/admin", (req, res) => {
 
 // Admin Auth & Orders APIs
 app.get("/api/admin/session", (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
   const cookies = parseCookies(req);
   const payload = verifyToken(cookies.fp_admin_session);
   const authenticated = Boolean(payload && payload.role === "admin");
@@ -672,7 +678,11 @@ app.post("/api/admin/login", adminLoginLimiter, (req, res) => {
 });
 
 app.post("/api/admin/logout", (req, res) => {
-  res.setHeader("Set-Cookie", "fp_admin_session=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0");
+  const isProd = process.env.NODE_ENV === "production";
+  res.setHeader(
+    "Set-Cookie",
+    `fp_admin_session=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT${isProd ? "; Secure" : ""}`
+  );
   res.json({ success: true });
 });
 

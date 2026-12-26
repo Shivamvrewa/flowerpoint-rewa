@@ -519,6 +519,9 @@ function applySignedInUser(user) {
 
 els.userLogoutBtn.addEventListener("click", async () => {
   await fetch("/api/auth/logout", { method: "POST" });
+  if (window.google && window.google.accounts && window.google.accounts.id) {
+    window.google.accounts.id.disableAutoSelect();
+  }
   state.currentUser = null;
   els.userAccountWrap.hidden = true;
   els.googleSignInWrap.hidden = false;
