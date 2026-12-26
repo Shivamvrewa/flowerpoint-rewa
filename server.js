@@ -410,12 +410,12 @@ app.post("/api/orders/create-payment", async (req, res) => {
 
 async function sendNewOrderPush(order) {
   const topic = String(process.env.NTFY_TOPIC || "").trim();
-  if (!topic) return;
+  if (!topic) return { ok: false, error: "NTFY_TOPIC is not set." };
 
   const itemsText = (order.items || []).map((i) => `${i.name} x${i.qty}`).join(", ");
   const body = [
     `Order: ${order.orderId}`,
-    `Total: ₹${order.total} (${order.paymentStatus})`,
+    `Total: Rs.${order.total} (${order.paymentStatus})`,
     `Items: ${itemsText}`,
     `To: ${order.customer?.recipientName || ""} (${order.customer?.recipientPhone || ""})`,
     `Address: ${order.customer?.address || ""}, ${order.customer?.pincode || ""}`,
@@ -433,10 +433,14 @@ async function sendNewOrderPush(order) {
       body
     });
     if (!pushRes.ok) {
-      console.warn("ntfy push failed:", pushRes.status, await pushRes.text());
+      const txt = await pushRes.text();
+      console.warn("ntfy push failed:", pushRes.status, txt);
+      return { ok: false, status: pushRes.status, error: txt };
     }
+    return { ok: true, status: pushRes.status };
   } catch (err) {
     console.warn("ntfy push notification failed:", err.message);
+    return { ok: false, error: err.message };
   }
 }
 
@@ -715,7 +719,7 @@ app.post("/api/admin/test-push", requireAdmin, async (req, res) => {
   if (!topic) {
     return res.status(400).json({ error: "NTFY_TOPIC is not set in Render Environment." });
   }
-  await sendNewOrderPush({
+  const result = await sendNewOrderPush({
     orderId: "FP-REWA-TEST",
     total: 599,
     paymentStatus: "TEST",
@@ -729,6 +733,9 @@ app.post("/api/admin/test-push", requireAdmin, async (req, res) => {
       deliverySlot: "Express 2-Hour Delivery"
     }
   });
+  if (!result.ok) {
+    return res.status(502).json({ error: `ntfy failed: ${result.error || result.status}` });
+  }
   res.json({ success: true, topic });
 });
 
