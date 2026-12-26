@@ -13,6 +13,64 @@
   --radius: 16px;
 }
 
+[data-theme="dark"] {
+  --bg: #120e10;
+  --surface: #1d171a;
+  --ink: #f7f1f3;
+  --muted: #b7a7ad;
+  --accent: #f43f5e;
+  --accent-hover: #e11d48;
+  --accent-soft: #3d1824;
+  --leaf: #34d399;
+  --leaf-soft: #102a21;
+  --border: #33272c;
+  --shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+}
+
+[data-theme="dark"] .site-header {
+  background: rgba(18, 14, 16, 0.92);
+}
+
+[data-theme="dark"] .hero {
+  background: radial-gradient(circle at top right, rgba(190, 18, 60, 0.22) 0%, transparent 55%);
+}
+
+[data-theme="dark"] .seo-section {
+  background: #171215;
+}
+
+[data-theme="dark"] .product-media {
+  background: #261e22;
+}
+
+[data-theme="dark"] input,
+[data-theme="dark"] textarea,
+[data-theme="dark"] select {
+  background: #141012;
+  color: var(--ink);
+  border-color: var(--border);
+}
+
+[data-theme="dark"] .order-confirmation {
+  border-color: #1f5c45;
+}
+
+.theme-toggle {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 0.5rem 0.85rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.theme-toggle:hover {
+  border-color: var(--accent);
+}
+
 * {
   box-sizing: border-box;
 }
