@@ -7,6 +7,8 @@ const ORDERS_FILE = path.join(__dirname, "data", "orders.json");
 const PENDING_FILE = path.join(__dirname, "data", "pending_orders.json");
 const PRODUCTS_FILE = path.join(__dirname, "data", "products.json");
 const ADMINS_FILE = path.join(__dirname, "data", "admins.json");
+const PUSH_SUBS_FILE = path.join(__dirname, "data", "push_subscriptions.json");
+const VAPID_FILE = path.join(__dirname, "data", "vapid.json");
 const PRIMARY_ADMIN_EMAIL = "shivamvr1998@gmail.com";
 let pool = null;
 
@@ -128,7 +130,23 @@ async function initDb() {
     );
   }
 
-  console.log("Connected to PostgreSQL and verified orders, pending_orders, products & admins tables.");
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS push_subscriptions (
+      endpoint TEXT PRIMARY KEY,
+      subscription JSONB NOT NULL,
+      admin_email TEXT NOT NULL DEFAULT '',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+  `);
+
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS app_settings (
+      key TEXT PRIMARY KEY,
+      value JSONB NOT NULL
+    );
+  `);
+
+  console.log("Connected to PostgreSQL and verified orders, pending_orders, products, admins & push tables.");
 }
 
 function readLocalOrders() {
@@ -561,6 +579,102 @@ async function removeAdmin(email) {
   return true;
 }
 
+async function getOrCreateVapidKeys(webpush) {
+  if (process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) {
+    return {
+      publicKey: process.env.VAPID_PUBLIC_KEY,
+      privateKey: process.env.VAPID_PRIVATE_KEY
+    };
+  }
+
+  if (usePostgres()) {
+    const db = getPool();
+    const res = await db.query("SELECT value FROM app_settings WHERE key = 'vapid_keys'");
+    if (res.rows[0]?.value?.publicKey && res.rows[0]?.value?.privateKey) {
+      return res.rows[0].value;
+    }
+    const keys = webpush.generateVAPIDKeys();
+    await db.query(
+      "INSERT INTO app_settings (key, value) VALUES ('vapid_keys', $1::jsonb) ON CONFLICT (key) DO NOTHING",
+      [JSON.stringify(keys)]
+    );
+    const check = await db.query("SELECT value FROM app_settings WHERE key = 'vapid_keys'");
+    return check.rows[0]?.value || keys;
+  }
+
+  try {
+    if (fs.existsSync(VAPID_FILE)) {
+      const saved = JSON.parse(fs.readFileSync(VAPID_FILE, "utf8") || "null");
+      if (saved?.publicKey && saved?.privateKey) return saved;
+    }
+  } catch {}
+  const keys = webpush.generateVAPIDKeys();
+  fs.writeFileSync(VAPID_FILE, JSON.stringify(keys, null, 2), "utf8");
+  return keys;
+}
+
+async function savePushSubscription(subscription, adminEmail = "") {
+  if (!subscription || !subscription.endpoint) {
+    throw new Error("Invalid push subscription.");
+  }
+  if (usePostgres()) {
+    const db = getPool();
+    await db.query(
+      `INSERT INTO push_subscriptions (endpoint, subscription, admin_email)
+       VALUES ($1, $2::jsonb, $3)
+       ON CONFLICT (endpoint) DO UPDATE SET subscription = EXCLUDED.subscription, admin_email = EXCLUDED.admin_email`,
+      [subscription.endpoint, JSON.stringify(subscription), adminEmail]
+    );
+    return;
+  }
+  let subs = [];
+  try {
+    if (fs.existsSync(PUSH_SUBS_FILE)) {
+      subs = JSON.parse(fs.readFileSync(PUSH_SUBS_FILE, "utf8") || "[]");
+    }
+  } catch {
+    subs = [];
+  }
+  const idx = subs.findIndex((s) => s.endpoint === subscription.endpoint);
+  const record = { endpoint: subscription.endpoint, subscription, adminEmail };
+  if (idx >= 0) subs[idx] = record;
+  else subs.push(record);
+  fs.writeFileSync(PUSH_SUBS_FILE, JSON.stringify(subs, null, 2), "utf8");
+}
+
+async function listPushSubscriptions() {
+  if (usePostgres()) {
+    const db = getPool();
+    const res = await db.query("SELECT subscription FROM push_subscriptions");
+    return res.rows.map((r) => r.subscription);
+  }
+  try {
+    if (!fs.existsSync(PUSH_SUBS_FILE)) return [];
+    const subs = JSON.parse(fs.readFileSync(PUSH_SUBS_FILE, "utf8") || "[]");
+    return subs.map((s) => s.subscription);
+  } catch {
+    return [];
+  }
+}
+
+async function deletePushSubscription(endpoint) {
+  if (!endpoint) return;
+  if (usePostgres()) {
+    const db = getPool();
+    await db.query("DELETE FROM push_subscriptions WHERE endpoint = $1", [endpoint]);
+    return;
+  }
+  try {
+    if (!fs.existsSync(PUSH_SUBS_FILE)) return;
+    const subs = JSON.parse(fs.readFileSync(PUSH_SUBS_FILE, "utf8") || "[]");
+    fs.writeFileSync(
+      PUSH_SUBS_FILE,
+      JSON.stringify(subs.filter((s) => s.endpoint !== endpoint), null, 2),
+      "utf8"
+    );
+  } catch {}
+}
+
 module.exports = {
   initDb,
   saveOrder,
@@ -579,5 +693,9 @@ module.exports = {
   listAdmins,
   addAdmin,
   removeAdmin,
-  PRIMARY_ADMIN_EMAIL
+  PRIMARY_ADMIN_EMAIL,
+  getOrCreateVapidKeys,
+  savePushSubscription,
+  listPushSubscriptions,
+  deletePushSubscription
 };

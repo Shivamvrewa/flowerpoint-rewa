@@ -13,6 +13,8 @@ const els = {
   productsTab: document.getElementById("productsTab"),
   adminsTab: document.getElementById("adminsTab"),
   refreshOrdersBtn: document.getElementById("refreshOrdersBtn"),
+  installAppBtn: document.getElementById("installAppBtn"),
+  enablePushBtn: document.getElementById("enablePushBtn"),
   testPushBtn: document.getElementById("testPushBtn"),
   statusFilters: document.getElementById("statusFilters"),
   ordersSummary: document.getElementById("ordersSummary"),
@@ -480,6 +482,85 @@ els.logoutBtn.addEventListener("click", async () => {
   showLogin();
 });
 
+let deferredInstallPrompt = null;
+
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  if (els.installAppBtn) els.installAppBtn.hidden = false;
+});
+
+if (els.installAppBtn) {
+  els.installAppBtn.addEventListener("click", async () => {
+    if (!deferredInstallPrompt) return;
+    deferredInstallPrompt.prompt();
+    await deferredInstallPrompt.userChoice;
+    deferredInstallPrompt = null;
+    els.installAppBtn.hidden = true;
+  });
+}
+
+function urlBase64ToUint8Array(base64String) {
+  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const rawData = window.atob(base64);
+  const outputArray = new Uint8Array(rawData.length);
+  for (let i = 0; i < rawData.length; ++i) {
+    outputArray[i] = rawData.charCodeAt(i);
+  }
+  return outputArray;
+}
+
+async function registerAdminServiceWorker() {
+  if (!("serviceWorker" in navigator)) return null;
+  return navigator.serviceWorker.register("/admin-sw.js");
+}
+
+async function enablePhonePushAlerts() {
+  if (!("Notification" in window) || !("PushManager" in window)) {
+    alert("Push notifications are not supported in this browser. Open in Chrome on Android.");
+    return;
+  }
+  const permission = await Notification.requestPermission();
+  if (permission !== "granted") {
+    alert("Please allow Notifications in Chrome settings so you receive order alerts.");
+    return;
+  }
+  const reg = await registerAdminServiceWorker();
+  if (!reg) {
+    alert("Service Worker failed to register.");
+    return;
+  }
+  await navigator.serviceWorker.ready;
+  const keyRes = await fetch("/api/admin/push/public-key");
+  const keyData = await keyRes.json();
+  if (!keyRes.ok || !keyData.publicKey) {
+    alert(keyData.error || "Could not get Web Push key.");
+    return;
+  }
+  const sub = await reg.pushManager.subscribe({
+    userVisibleOnly: true,
+    applicationServerKey: urlBase64ToUint8Array(keyData.publicKey)
+  });
+  const saveRes = await fetch("/api/admin/push/subscribe", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ subscription: sub })
+  });
+  if (!saveRes.ok) {
+    alert("Could not save push subscription.");
+    return;
+  }
+  els.enablePushBtn.textContent = "🔔 Alerts Enabled";
+  alert("Phone push alerts enabled! Tap 'Test Push' to verify.");
+}
+
+if (els.enablePushBtn) {
+  els.enablePushBtn.addEventListener("click", enablePhonePushAlerts);
+}
+
+registerAdminServiceWorker();
+
 els.refreshOrdersBtn.addEventListener("click", loadOrders);
 els.testPushBtn.addEventListener("click", async () => {
   const res = await fetch("/api/admin/test-push", { method: "POST" });
@@ -488,7 +569,7 @@ els.testPushBtn.addEventListener("click", async () => {
     alert(data.error || "Push test failed.");
     return;
   }
-  alert(`Test notification sent to topic: ${data.topic}`);
+  alert(`Test notification sent to ${data.webPushSent || 0} device(s)!`);
 });
 els.refreshProductsBtn.addEventListener("click", loadAdminProducts);
 

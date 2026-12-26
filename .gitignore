@@ -4,3 +4,5 @@ data/orders.json
 data/pending_orders.json
 data/products.json
 data/admins.json
+data/push_subscriptions.json
+data/vapid.json

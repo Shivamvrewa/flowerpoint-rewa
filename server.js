@@ -3,6 +3,7 @@ require("dotenv").config();
 const express = require("express");
 const crypto = require("crypto");
 const path = require("path");
+const webpush = require("web-push");
 const { REWA_PINCODES, ADDONS } = require("./data/products");
 const {
   initDb,
@@ -21,7 +22,11 @@ const {
   listAdmins,
   addAdmin,
   removeAdmin,
-  PRIMARY_ADMIN_EMAIL
+  PRIMARY_ADMIN_EMAIL,
+  getOrCreateVapidKeys,
+  savePushSubscription,
+  listPushSubscriptions,
+  deletePushSubscription
 } = require("./db");
 
 const app = express();
@@ -408,10 +413,17 @@ app.post("/api/orders/create-payment", async (req, res) => {
   }
 });
 
-async function sendNewOrderPush(order) {
-  const topic = String(process.env.NTFY_TOPIC || "").trim();
-  if (!topic) return { ok: false, error: "NTFY_TOPIC is not set." };
+let vapidPublicKey = "";
 
+async function ensureWebPushReady() {
+  if (vapidPublicKey) return vapidPublicKey;
+  const keys = await getOrCreateVapidKeys(webpush);
+  vapidPublicKey = keys.publicKey;
+  webpush.setVapidDetails("mailto:shivamvr1998@gmail.com", keys.publicKey, keys.privateKey);
+  return vapidPublicKey;
+}
+
+async function sendNewOrderPush(order) {
   const itemsText = (order.items || []).map((i) => `${i.name} x${i.qty}`).join(", ");
   const body = [
     `Order: ${order.orderId}`,
@@ -421,6 +433,40 @@ async function sendNewOrderPush(order) {
     `Address: ${order.customer?.address || ""}, ${order.customer?.pincode || ""}`,
     `Slot: ${order.customer?.deliveryDate || ""} • ${order.customer?.deliverySlot || ""}`
   ].join("\n");
+
+  let webPushSent = 0;
+  try {
+    await ensureWebPushReady();
+    const subs = await listPushSubscriptions();
+    const payload = JSON.stringify({
+      title: `New Flower Order Rs.${order.total} - Rewa`,
+      body: `${order.orderId} • ${itemsText} • ${order.customer?.address || "Rewa"}`,
+      url: "/admin"
+    });
+    for (const sub of subs) {
+      try {
+        await webpush.sendNotification(sub, payload);
+        webPushSent += 1;
+      } catch (err) {
+        if (err.statusCode === 404 || err.statusCode === 410) {
+          await deletePushSubscription(sub.endpoint);
+        } else {
+          console.warn("WebPush send failed:", err.message);
+        }
+      }
+    }
+  } catch (err) {
+    console.warn("WebPush error:", err.message);
+  }
+
+  const topic = String(process.env.NTFY_TOPIC || "").trim();
+  if (!topic) {
+    return {
+      ok: webPushSent > 0,
+      webPushSent,
+      error: webPushSent > 0 ? undefined : "No Android/browser push devices subscribed yet."
+    };
+  }
 
   try {
     const pushRes = await fetch(`https://ntfy.sh/${encodeURIComponent(topic)}`, {
@@ -435,12 +481,12 @@ async function sendNewOrderPush(order) {
     if (!pushRes.ok) {
       const txt = await pushRes.text();
       console.warn("ntfy push failed:", pushRes.status, txt);
-      return { ok: false, status: pushRes.status, error: txt };
+      return { ok: webPushSent > 0, webPushSent, error: txt };
     }
-    return { ok: true, status: pushRes.status };
+    return { ok: true, webPushSent, status: pushRes.status };
   } catch (err) {
     console.warn("ntfy push notification failed:", err.message);
-    return { ok: false, error: err.message };
+    return { ok: webPushSent > 0, webPushSent, error: err.message };
   }
 }
 
@@ -714,11 +760,27 @@ app.post("/api/admin/login", adminLoginLimiter, (req, res) => {
   res.json({ success: true });
 });
 
-app.post("/api/admin/test-push", requireAdmin, async (req, res) => {
-  const topic = String(process.env.NTFY_TOPIC || "").trim();
-  if (!topic) {
-    return res.status(400).json({ error: "NTFY_TOPIC is not set in Render Environment." });
+app.get("/api/admin/push/public-key", requireAdmin, async (req, res) => {
+  try {
+    const publicKey = await ensureWebPushReady();
+    res.json({ publicKey });
+  } catch (err) {
+    res.status(500).json({ error: "Could not initialize Web Push." });
   }
+});
+
+app.post("/api/admin/push/subscribe", requireAdmin, async (req, res) => {
+  try {
+    const cookies = parseCookies(req);
+    const payload = verifyToken(cookies.fp_admin_session);
+    await savePushSubscription(req.body?.subscription, payload?.email || "");
+    res.json({ success: true });
+  } catch (err) {
+    res.status(400).json({ error: err.message || "Invalid push subscription." });
+  }
+});
+
+app.post("/api/admin/test-push", requireAdmin, async (req, res) => {
   const result = await sendNewOrderPush({
     orderId: "FP-REWA-TEST",
     total: 599,
@@ -734,9 +796,9 @@ app.post("/api/admin/test-push", requireAdmin, async (req, res) => {
     }
   });
   if (!result.ok) {
-    return res.status(502).json({ error: `ntfy failed: ${result.error || result.status}` });
+    return res.status(400).json({ error: result.error || "Enable notifications in the Admin App first." });
   }
-  res.json({ success: true, topic });
+  res.json({ success: true, webPushSent: result.webPushSent });
 });
 
 app.post("/api/admin/logout", (req, res) => {
@@ -899,6 +961,7 @@ app.delete("/api/admin/products/:id", requireAdmin, async (req, res) => {
 
 async function startServer() {
   await initDb();
+  await ensureWebPushReady();
   app.listen(PORT, () => {
     console.log(`FlowerPoint Rewa running at ${SITE_URL}`);
     if (!process.env.RAZORPAY_KEY_ID) {
