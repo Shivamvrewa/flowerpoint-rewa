@@ -10,6 +10,7 @@ const {
   listOrders,
   updateOrderStatus,
   findOrderForCustomer,
+  listOrdersByUserEmail,
   savePendingOrder,
   consumePendingOrder,
   listProducts,
@@ -76,6 +77,13 @@ function requireAdmin(req, res, next) {
     return res.status(401).json({ error: "Unauthorized. Please log in as admin." });
   }
   next();
+}
+
+function getAuthenticatedUser(req) {
+  const cookies = parseCookies(req);
+  const payload = verifyToken(cookies.fp_user_session);
+  if (!payload || payload.role !== "customer" || !payload.email) return null;
+  return { email: payload.email, name: payload.name || "", picture: payload.picture || "" };
 }
 
 async function calculateOrderTotals(items = [], addonIds = [], pincode = "") {
@@ -263,6 +271,8 @@ app.post("/api/orders/create-payment", async (req, res) => {
 
     const totals = await calculateOrderTotals(items, addons, customer.pincode);
     const localOrderId = `FP-REWA-${Date.now().toString().slice(-6)}`;
+    const currentUser = getAuthenticatedUser(req);
+    const userEmail = currentUser ? currentUser.email : "";
     const keyId = process.env.RAZORPAY_KEY_ID;
     const keySecret = process.env.RAZORPAY_KEY_SECRET;
 
@@ -296,6 +306,7 @@ app.post("/api/orders/create-payment", async (req, res) => {
       await savePendingOrder({
         razorpayOrderId: rzpOrder.id,
         localOrderId,
+        userEmail,
         customer,
         items: totals.resolvedItems,
         addons: totals.resolvedAddons,
@@ -320,6 +331,7 @@ app.post("/api/orders/create-payment", async (req, res) => {
     await savePendingOrder({
       razorpayOrderId: demoOrderId,
       localOrderId,
+      userEmail,
       customer,
       items: totals.resolvedItems,
       addons: totals.resolvedAddons,
@@ -386,6 +398,7 @@ app.post("/api/orders/verify-payment", async (req, res) => {
       paymentId: razorpayPaymentId || `pay_demo_${Date.now()}`,
       paymentStatus: demoMode ? "PAID (DEMO)" : "PAID",
       orderStatus: "Confirmed",
+      userEmail: pending.userEmail || "",
       createdAt: new Date().toISOString(),
       customer: pending.customer,
       items: pending.items,
@@ -400,6 +413,69 @@ app.post("/api/orders/verify-payment", async (req, res) => {
   } catch (err) {
     res.status(400).json({ error: err.message || "Failed to verify order." });
   }
+});
+
+// Customer Google Auth & My Orders APIs
+app.get("/api/auth/config", (req, res) => {
+  res.json({
+    googleClientId: process.env.GOOGLE_CLIENT_ID || "517797546921-7ddpd07pnktls4j8kq7792fgns790cmo.apps.googleusercontent.com"
+  });
+});
+
+app.get("/api/auth/me", (req, res) => {
+  res.json({ user: getAuthenticatedUser(req) });
+});
+
+app.post("/api/auth/google", async (req, res) => {
+  try {
+    const { credential } = req.body || {};
+    if (!credential) {
+      return res.status(400).json({ error: "Missing Google credential." });
+    }
+    const clientId = process.env.GOOGLE_CLIENT_ID || "517797546921-7ddpd07pnktls4j8kq7792fgns790cmo.apps.googleusercontent.com";
+    const verifyRes = await fetch(
+      `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`
+    );
+    if (!verifyRes.ok) {
+      return res.status(401).json({ error: "Invalid Google token." });
+    }
+    const info = await verifyRes.json();
+    if (info.aud !== clientId || info.email_verified !== "true" || !info.email) {
+      return res.status(401).json({ error: "Google account verification failed." });
+    }
+
+    const user = {
+      role: "customer",
+      email: info.email.toLowerCase(),
+      name: info.name || info.email.split("@")[0],
+      picture: info.picture || "",
+      exp: Date.now() + 1000 * 60 * 60 * 24 * 14
+    };
+    const token = signToken(user);
+    const isProd = process.env.NODE_ENV === "production";
+    res.setHeader(
+      "Set-Cookie",
+      `fp_user_session=${encodeURIComponent(token)}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${60 * 60 * 24 * 14}${isProd ? "; Secure" : ""}`
+    );
+    res.json({ user: { email: user.email, name: user.name, picture: user.picture } });
+  } catch (err) {
+    console.error("Google auth error:", err);
+    res.status(500).json({ error: "Could not sign in with Google." });
+  }
+});
+
+app.post("/api/auth/logout", (req, res) => {
+  res.setHeader("Set-Cookie", "fp_user_session=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0");
+  res.json({ success: true });
+});
+
+app.get("/api/orders/my-orders", async (req, res) => {
+  const user = getAuthenticatedUser(req);
+  if (!user) {
+    return res.status(401).json({ error: "Please sign in with Google to view your orders." });
+  }
+  const orders = await listOrdersByUserEmail(user.email);
+  res.json({ orders });
 });
 
 // API: Customer Order Status Tracking (requires Order ID + Phone)

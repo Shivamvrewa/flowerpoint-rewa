@@ -36,6 +36,7 @@ async function initDb() {
       payment_id TEXT NOT NULL,
       payment_status TEXT NOT NULL,
       order_status TEXT NOT NULL DEFAULT 'Confirmed',
+      user_email TEXT NOT NULL DEFAULT '',
       customer JSONB NOT NULL,
       items JSONB NOT NULL,
       addons JSONB NOT NULL DEFAULT '[]'::jsonb,
@@ -45,10 +46,12 @@ async function initDb() {
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
   `);
+  await db.query(`ALTER TABLE orders ADD COLUMN IF NOT EXISTS user_email TEXT NOT NULL DEFAULT '';`);
   await db.query(`
     CREATE TABLE IF NOT EXISTS pending_orders (
       razorpay_order_id TEXT PRIMARY KEY,
       local_order_id TEXT NOT NULL,
+      user_email TEXT NOT NULL DEFAULT '',
       customer JSONB NOT NULL,
       items JSONB NOT NULL,
       addons JSONB NOT NULL DEFAULT '[]'::jsonb,
@@ -58,6 +61,7 @@ async function initDb() {
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
   `);
+  await db.query(`ALTER TABLE pending_orders ADD COLUMN IF NOT EXISTS user_email TEXT NOT NULL DEFAULT '';`);
   await db.query(`
     CREATE TABLE IF NOT EXISTS products (
       id TEXT PRIMARY KEY,
@@ -126,6 +130,7 @@ function mapRowToOrder(row) {
     paymentId: row.payment_id,
     paymentStatus: row.payment_status,
     orderStatus: row.order_status,
+    userEmail: row.user_email || "",
     customer: row.customer,
     items: row.items,
     addons: row.addons,
@@ -139,19 +144,21 @@ function mapRowToOrder(row) {
 async function saveOrder(order) {
   const orderWithStatus = {
     ...order,
+    userEmail: order.userEmail || "",
     orderStatus: order.orderStatus || "Confirmed"
   };
 
   if (usePostgres()) {
     const db = getPool();
     await db.query(
-      `INSERT INTO orders (order_id, payment_id, payment_status, order_status, customer, items, addons, subtotal, delivery_fee, total, created_at)
-       VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7::jsonb, $8, $9, $10, $11)`,
+      `INSERT INTO orders (order_id, payment_id, payment_status, order_status, user_email, customer, items, addons, subtotal, delivery_fee, total, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7::jsonb, $8::jsonb, $9, $10, $11, $12)`,
       [
         orderWithStatus.orderId,
         orderWithStatus.paymentId,
         orderWithStatus.paymentStatus,
         orderWithStatus.orderStatus,
+        orderWithStatus.userEmail,
         JSON.stringify(orderWithStatus.customer),
         JSON.stringify(orderWithStatus.items),
         JSON.stringify(orderWithStatus.addons || []),
@@ -232,12 +239,13 @@ async function savePendingOrder(pending) {
   if (usePostgres()) {
     const db = getPool();
     await db.query(
-      `INSERT INTO pending_orders (razorpay_order_id, local_order_id, customer, items, addons, subtotal, delivery_fee, total)
-       VALUES ($1, $2, $3::jsonb, $4::jsonb, $5::jsonb, $6, $7, $8)
+      `INSERT INTO pending_orders (razorpay_order_id, local_order_id, user_email, customer, items, addons, subtotal, delivery_fee, total)
+       VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, $6::jsonb, $7, $8, $9)
        ON CONFLICT (razorpay_order_id) DO NOTHING`,
       [
         pending.razorpayOrderId,
         pending.localOrderId,
+        pending.userEmail || "",
         JSON.stringify(pending.customer),
         JSON.stringify(pending.items),
         JSON.stringify(pending.addons || []),
@@ -273,6 +281,7 @@ async function consumePendingOrder(razorpayOrderId) {
     return {
       razorpayOrderId: row.razorpay_order_id,
       localOrderId: row.local_order_id,
+      userEmail: row.user_email || "",
       customer: row.customer,
       items: row.items,
       addons: row.addons,
@@ -435,12 +444,27 @@ async function deleteProduct(id) {
   return true;
 }
 
+async function listOrdersByUserEmail(email) {
+  const cleanEmail = String(email || "").trim().toLowerCase();
+  if (!cleanEmail) return [];
+  if (usePostgres()) {
+    const db = getPool();
+    const res = await db.query(
+      "SELECT * FROM orders WHERE LOWER(user_email) = $1 ORDER BY created_at DESC LIMIT 50",
+      [cleanEmail]
+    );
+    return res.rows.map(mapRowToOrder);
+  }
+  return readLocalOrders().filter((o) => String(o.userEmail || "").toLowerCase() === cleanEmail);
+}
+
 module.exports = {
   initDb,
   saveOrder,
   listOrders,
   updateOrderStatus,
   findOrderForCustomer,
+  listOrdersByUserEmail,
   savePendingOrder,
   consumePendingOrder,
   listProducts,

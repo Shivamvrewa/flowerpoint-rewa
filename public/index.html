@@ -75,6 +75,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/styles.css" />
   <script src="https://checkout.razorpay.com/v1/checkout.js" defer></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
   <div class="announcement-bar">
@@ -98,6 +99,12 @@
       <button type="button" class="btn-secondary" id="openTrackBtn" style="white-space: nowrap;">
         📦 Track Order
       </button>
+
+      <div id="googleSignInWrap"></div>
+      <div id="userAccountWrap" hidden style="display:flex; align-items:center; gap:0.45rem;">
+        <button type="button" class="btn-secondary" id="openMyOrdersBtn" style="white-space: nowrap;"></button>
+        <button type="button" class="icon-btn" id="userLogoutBtn" title="Sign out">Logout</button>
+      </div>
 
       <button class="cart-trigger" id="openCartBtn" aria-label="Open shopping cart">
         <span>🛒 Cart</span>
@@ -314,6 +321,17 @@
         <button type="submit" class="btn-primary">Check Order Status</button>
       </form>
       <div id="trackOrderResult" style="margin-top: 1rem;" hidden></div>
+    </div>
+  </div>
+
+  <!-- My Orders Modal (for signed-in Google users) -->
+  <div class="modal-backdrop" id="myOrdersModal" hidden>
+    <div class="modal-card" style="width: min(560px, 94%); max-height: 82vh; overflow-y: auto;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem;">
+        <h3 style="margin:0;">My Flower Orders</h3>
+        <button type="button" class="icon-btn" id="closeMyOrdersBtn" aria-label="Close my orders">✕</button>
+      </div>
+      <div id="myOrdersList"></div>
     </div>
   </div>
 

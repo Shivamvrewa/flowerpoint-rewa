@@ -40,7 +40,14 @@ const els = {
   trackOrderForm: document.getElementById("trackOrderForm"),
   trackOrderId: document.getElementById("trackOrderId"),
   trackOrderPhone: document.getElementById("trackOrderPhone"),
-  trackOrderResult: document.getElementById("trackOrderResult")
+  trackOrderResult: document.getElementById("trackOrderResult"),
+  googleSignInWrap: document.getElementById("googleSignInWrap"),
+  userAccountWrap: document.getElementById("userAccountWrap"),
+  openMyOrdersBtn: document.getElementById("openMyOrdersBtn"),
+  userLogoutBtn: document.getElementById("userLogoutBtn"),
+  myOrdersModal: document.getElementById("myOrdersModal"),
+  closeMyOrdersBtn: document.getElementById("closeMyOrdersBtn"),
+  myOrdersList: document.getElementById("myOrdersList")
 };
 
 function saveCart() {
@@ -438,5 +445,109 @@ els.trackOrderForm.addEventListener("submit", async (e) => {
   `;
 });
 
+async function initGoogleAuth() {
+  try {
+    const [meRes, cfgRes] = await Promise.all([
+      fetch("/api/auth/me"),
+      fetch("/api/auth/config")
+    ]);
+    const meData = await meRes.json();
+    const cfgData = await cfgRes.json();
+
+    if (meData.user) {
+      applySignedInUser(meData.user);
+      return;
+    }
+
+    if (cfgData.googleClientId) {
+      const tryRenderGoogleBtn = () => {
+        if (!window.google || !window.google.accounts || !window.google.accounts.id) {
+          setTimeout(tryRenderGoogleBtn, 250);
+          return;
+        }
+        window.google.accounts.id.initialize({
+          client_id: cfgData.googleClientId,
+          callback: handleGoogleCredentialResponse
+        });
+        els.googleSignInWrap.innerHTML = "";
+        window.google.accounts.id.renderButton(els.googleSignInWrap, {
+          theme: "outline",
+          size: "medium",
+          shape: "pill",
+          text: "signin_with"
+        });
+      };
+      tryRenderGoogleBtn();
+    }
+  } catch (err) {
+    console.warn("Google auth init skipped:", err);
+  }
+}
+
+async function handleGoogleCredentialResponse(response) {
+  const res = await fetch("/api/auth/google", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ credential: response.credential })
+  });
+  const data = await res.json();
+  if (res.ok && data.user) {
+    applySignedInUser(data.user);
+  }
+}
+
+function applySignedInUser(user) {
+  state.currentUser = user;
+  els.googleSignInWrap.hidden = true;
+  els.userAccountWrap.hidden = false;
+  const firstName = (user.name || "Account").split(" ")[0];
+  els.openMyOrdersBtn.textContent = `👤 ${firstName} (My Orders)`;
+  const senderInput = els.checkoutForm.querySelector('input[name="senderName"]');
+  if (senderInput && !senderInput.value) {
+    senderInput.value = user.name || "";
+  }
+}
+
+els.userLogoutBtn.addEventListener("click", async () => {
+  await fetch("/api/auth/logout", { method: "POST" });
+  state.currentUser = null;
+  els.userAccountWrap.hidden = true;
+  els.googleSignInWrap.hidden = false;
+  initGoogleAuth();
+});
+
+els.openMyOrdersBtn.addEventListener("click", async () => {
+  els.myOrdersModal.hidden = false;
+  els.myOrdersList.innerHTML = "<p>Loading your orders...</p>";
+  const res = await fetch("/api/orders/my-orders");
+  const data = await res.json();
+  if (!res.ok) {
+    els.myOrdersList.innerHTML = `<p class="pincode-status error">${data.error || "Could not load orders."}</p>`;
+    return;
+  }
+  const orders = data.orders || [];
+  if (orders.length === 0) {
+    els.myOrdersList.innerHTML = "<p>You haven't placed any orders while signed in yet.</p>";
+    return;
+  }
+  els.myOrdersList.innerHTML = orders
+    .map((o) => {
+      const itemsText = (o.items || []).map((i) => `${i.name} × ${i.qty}`).join(", ");
+      return `
+        <div class="order-confirmation" style="margin-bottom:0.75rem;">
+          <p style="margin:0 0 0.3rem;"><strong>${o.orderId}</strong> • <strong>${o.orderStatus || "Confirmed"}</strong></p>
+          <p style="margin:0 0 0.25rem;">${itemsText}</p>
+          <p style="margin:0; font-size:0.88rem;">${formatINR(o.total)} (${o.paymentStatus}) • ${o.customer?.deliveryDate || ""} ${o.customer?.deliverySlot || ""}</p>
+        </div>
+      `;
+    })
+    .join("");
+});
+
+els.closeMyOrdersBtn.addEventListener("click", () => {
+  els.myOrdersModal.hidden = true;
+});
+
 setDefaultDeliveryDate();
 loadCatalog();
+initGoogleAuth();
