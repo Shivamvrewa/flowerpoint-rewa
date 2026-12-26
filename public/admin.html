@@ -6,6 +6,7 @@
   <meta name="robots" content="noindex, nofollow" />
   <title>Admin Panel – FlowerPoint Rewa</title>
   <link rel="stylesheet" href="/styles.css" />
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
   <style>
     .admin-wrap { padding: 2rem 0 4rem; }
     .login-card { max-width: 400px; margin: 2rem auto; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.75rem; box-shadow: var(--shadow); }
@@ -49,7 +50,9 @@
   <main class="container admin-wrap">
     <section id="loginSection" class="login-card" hidden>
       <h2>Admin Login</h2>
-      <p style="color: var(--muted); font-size: 0.9rem;">Sign in to manage Rewa orders and products.</p>
+      <p style="color: var(--muted); font-size: 0.9rem;">Sign in with an authorized Google account or admin password.</p>
+      <div id="adminGoogleSignIn" style="margin: 0.75rem 0 1rem; display: flex; justify-content: center;"></div>
+      <div style="text-align: center; color: var(--muted); font-size: 0.82rem; margin: 0.5rem 0 0.75rem;">— or use admin password —</div>
       <form id="loginForm">
         <label for="adminPassword">Admin Password</label>
         <input type="password" id="adminPassword" required placeholder="Enter ADMIN_PASSWORD" />
@@ -62,6 +65,7 @@
       <div class="admin-tabs">
         <button type="button" class="pill active" id="tabOrdersBtn">Received Orders</button>
         <button type="button" class="pill" id="tabProductsBtn">Manage Products &amp; Stock</button>
+        <button type="button" class="pill" id="tabAdminsBtn">Admin Users</button>
       </div>
 
       <!-- Orders Tab -->
@@ -148,6 +152,25 @@
           <button type="button" id="refreshProductsBtn" class="btn-secondary">Refresh Products</button>
         </div>
         <div id="adminProductsGrid" class="admin-products-grid"></div>
+      </div>
+
+      <!-- Admin Users Tab -->
+      <div id="adminsTab" hidden>
+        <div class="add-product-card">
+          <h2>Add New Admin (Google Account)</h2>
+          <p style="color: var(--muted); font-size: 0.9rem;">Grant another person's Gmail address access to this FlowerPoint Rewa Admin Panel.</p>
+          <form id="addAdminForm" style="display:flex; flex-wrap:wrap; gap:0.75rem; margin-top:0.75rem;">
+            <input type="email" id="newAdminEmail" required placeholder="e.g. partner@gmail.com" style="flex:1; min-width:240px; padding:0.65rem 0.85rem; border:1px solid var(--border); border-radius:10px;" />
+            <button type="submit" class="btn-primary">Add Admin</button>
+          </form>
+          <p id="addAdminMsg" class="ok-msg" hidden></p>
+          <p id="addAdminErr" class="err-msg" hidden></p>
+        </div>
+
+        <div class="admin-bar">
+          <h2>Authorized Admin Accounts</h2>
+        </div>
+        <div id="adminsList" class="orders-list"></div>
       </div>
     </section>
   </main>

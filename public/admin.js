@@ -5,10 +5,13 @@ const els = {
   adminPassword: document.getElementById("adminPassword"),
   loginError: document.getElementById("loginError"),
   logoutBtn: document.getElementById("logoutBtn"),
+  adminGoogleSignIn: document.getElementById("adminGoogleSignIn"),
   tabOrdersBtn: document.getElementById("tabOrdersBtn"),
   tabProductsBtn: document.getElementById("tabProductsBtn"),
+  tabAdminsBtn: document.getElementById("tabAdminsBtn"),
   ordersTab: document.getElementById("ordersTab"),
   productsTab: document.getElementById("productsTab"),
+  adminsTab: document.getElementById("adminsTab"),
   refreshOrdersBtn: document.getElementById("refreshOrdersBtn"),
   statusFilters: document.getElementById("statusFilters"),
   ordersSummary: document.getElementById("ordersSummary"),
@@ -19,7 +22,12 @@ const els = {
   addProductMsg: document.getElementById("addProductMsg"),
   addProductErr: document.getElementById("addProductErr"),
   refreshProductsBtn: document.getElementById("refreshProductsBtn"),
-  adminProductsGrid: document.getElementById("adminProductsGrid")
+  adminProductsGrid: document.getElementById("adminProductsGrid"),
+  addAdminForm: document.getElementById("addAdminForm"),
+  newAdminEmail: document.getElementById("newAdminEmail"),
+  addAdminMsg: document.getElementById("addAdminMsg"),
+  addAdminErr: document.getElementById("addAdminErr"),
+  adminsList: document.getElementById("adminsList")
 };
 
 let cachedOrders = [];
@@ -78,21 +86,56 @@ async function checkSession() {
   if (data.authenticated) {
     showDashboard();
   } else {
-    showLogin();
+    showLogin(data.googleClientId);
   }
 }
 
-function showLogin() {
+function showLogin(googleClientId) {
   els.loginSection.hidden = false;
   els.dashboardSection.hidden = true;
   els.logoutBtn.hidden = true;
+  if (googleClientId) {
+    renderAdminGoogleButton(googleClientId);
+  }
+}
+
+function renderAdminGoogleButton(clientId) {
+  if (!window.google || !window.google.accounts || !window.google.accounts.id) {
+    setTimeout(() => renderAdminGoogleButton(clientId), 250);
+    return;
+  }
+  window.google.accounts.id.initialize({
+    client_id: clientId,
+    callback: async (response) => {
+      els.loginError.hidden = true;
+      const res = await fetch("/api/admin/google-login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ credential: response.credential })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        els.loginError.textContent = data.error || "Google login failed.";
+        els.loginError.hidden = false;
+        return;
+      }
+      await showDashboard();
+    }
+  });
+  els.adminGoogleSignIn.innerHTML = "";
+  window.google.accounts.id.renderButton(els.adminGoogleSignIn, {
+    theme: "outline",
+    size: "large",
+    text: "signin_with",
+    width: 320
+  });
 }
 
 async function showDashboard() {
   els.loginSection.hidden = true;
   els.dashboardSection.hidden = false;
   els.logoutBtn.hidden = false;
-  await Promise.all([loadOrders(), loadAdminProducts()]);
+  await Promise.all([loadOrders(), loadAdminProducts(), loadAdminUsers()]);
 }
 
 async function loadOrders() {
@@ -325,18 +368,92 @@ els.addProductForm.addEventListener("submit", async (e) => {
   await loadAdminProducts();
 });
 
+async function loadAdminUsers() {
+  const res = await fetch("/api/admin/users");
+  if (res.status === 401) return;
+  const data = await res.json();
+  const admins = data.admins || [];
+  const primary = data.primaryAdmin || "";
+
+  els.adminsList.innerHTML = admins
+    .map((a) => {
+      const isPrimary = a.email === primary;
+      return `
+        <article class="order-card" style="display:flex; justify-content:space-between; align-items:center; gap:1rem;">
+          <div>
+            <strong>${escapeHtml(a.email)}</strong>
+            <div style="color:var(--muted); font-size:0.84rem;">
+              ${isPrimary ? "Primary Owner" : `Added by ${escapeHtml(a.addedBy || "admin")}`}
+            </div>
+          </div>
+          ${
+            isPrimary
+              ? `<span class="stock-pill stock-in">Owner</span>`
+              : `<button type="button" class="btn-primary remove-admin-btn" data-email="${escapeHtml(a.email)}">Remove</button>`
+          }
+        </article>
+      `;
+    })
+    .join("");
+
+  els.adminsList.querySelectorAll(".remove-admin-btn").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      if (!confirm(`Remove admin access for ${btn.dataset.email}?`)) return;
+      await fetch(`/api/admin/users/${encodeURIComponent(btn.dataset.email)}`, {
+        method: "DELETE"
+      });
+      await loadAdminUsers();
+    });
+  });
+}
+
+els.addAdminForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  els.addAdminMsg.hidden = true;
+  els.addAdminErr.hidden = true;
+  const email = els.newAdminEmail.value.trim();
+  const res = await fetch("/api/admin/users", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email })
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    els.addAdminErr.textContent = data.error || "Could not add admin.";
+    els.addAdminErr.hidden = false;
+    return;
+  }
+  els.newAdminEmail.value = "";
+  els.addAdminMsg.textContent = `✓ Added ${data.admin.email} as admin!`;
+  els.addAdminMsg.hidden = false;
+  await loadAdminUsers();
+});
+
 els.tabOrdersBtn.addEventListener("click", () => {
   els.tabOrdersBtn.classList.add("active");
   els.tabProductsBtn.classList.remove("active");
+  els.tabAdminsBtn.classList.remove("active");
   els.ordersTab.hidden = false;
   els.productsTab.hidden = true;
+  els.adminsTab.hidden = true;
 });
 
 els.tabProductsBtn.addEventListener("click", () => {
   els.tabProductsBtn.classList.add("active");
   els.tabOrdersBtn.classList.remove("active");
+  els.tabAdminsBtn.classList.remove("active");
   els.productsTab.hidden = false;
   els.ordersTab.hidden = true;
+  els.adminsTab.hidden = true;
+});
+
+els.tabAdminsBtn.addEventListener("click", () => {
+  els.tabAdminsBtn.classList.add("active");
+  els.tabOrdersBtn.classList.remove("active");
+  els.tabProductsBtn.classList.remove("active");
+  els.adminsTab.hidden = false;
+  els.ordersTab.hidden = true;
+  els.productsTab.hidden = true;
 });
 
 els.loginForm.addEventListener("submit", async (e) => {

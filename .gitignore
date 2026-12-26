@@ -3,3 +3,4 @@ node_modules/
 data/orders.json
 data/pending_orders.json
 data/products.json
+data/admins.json

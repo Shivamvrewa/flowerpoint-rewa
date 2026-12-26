@@ -6,6 +6,8 @@ const { PRODUCTS: SEED_PRODUCTS } = require("./data/products");
 const ORDERS_FILE = path.join(__dirname, "data", "orders.json");
 const PENDING_FILE = path.join(__dirname, "data", "pending_orders.json");
 const PRODUCTS_FILE = path.join(__dirname, "data", "products.json");
+const ADMINS_FILE = path.join(__dirname, "data", "admins.json");
+const PRIMARY_ADMIN_EMAIL = "shivamvr1998@gmail.com";
 let pool = null;
 
 function usePostgres() {
@@ -106,7 +108,27 @@ async function initDb() {
       );
     }
   }
-  console.log("Connected to PostgreSQL and verified orders, pending_orders & products tables.");
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS admins (
+      email TEXT PRIMARY KEY,
+      added_by TEXT NOT NULL DEFAULT 'system',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+  `);
+
+  const seedAdmins = new Set([PRIMARY_ADMIN_EMAIL]);
+  for (const e of String(process.env.ADMIN_EMAILS || "").split(",")) {
+    const clean = e.trim().toLowerCase();
+    if (clean) seedAdmins.add(clean);
+  }
+  for (const email of seedAdmins) {
+    await db.query(
+      "INSERT INTO admins (email, added_by) VALUES ($1, 'system') ON CONFLICT (email) DO NOTHING",
+      [email]
+    );
+  }
+
+  console.log("Connected to PostgreSQL and verified orders, pending_orders, products & admins tables.");
 }
 
 function readLocalOrders() {
@@ -458,6 +480,87 @@ async function listOrdersByUserEmail(email) {
   return readLocalOrders().filter((o) => String(o.userEmail || "").toLowerCase() === cleanEmail);
 }
 
+function readLocalAdmins() {
+  try {
+    if (!fs.existsSync(ADMINS_FILE)) {
+      const seeded = [{ email: PRIMARY_ADMIN_EMAIL, addedBy: "system", createdAt: new Date().toISOString() }];
+      fs.writeFileSync(ADMINS_FILE, JSON.stringify(seeded, null, 2), "utf8");
+      return seeded;
+    }
+    const raw = fs.readFileSync(ADMINS_FILE, "utf8");
+    const list = raw ? JSON.parse(raw) : [];
+    if (!list.some((a) => a.email === PRIMARY_ADMIN_EMAIL)) {
+      list.unshift({ email: PRIMARY_ADMIN_EMAIL, addedBy: "system", createdAt: new Date().toISOString() });
+    }
+    return list;
+  } catch {
+    return [{ email: PRIMARY_ADMIN_EMAIL, addedBy: "system", createdAt: new Date().toISOString() }];
+  }
+}
+
+function writeLocalAdmins(admins) {
+  fs.writeFileSync(ADMINS_FILE, JSON.stringify(admins, null, 2), "utf8");
+}
+
+async function isAdminEmail(email) {
+  const clean = String(email || "").trim().toLowerCase();
+  if (!clean) return false;
+  if (clean === PRIMARY_ADMIN_EMAIL) return true;
+  if (usePostgres()) {
+    const db = getPool();
+    const res = await db.query("SELECT 1 FROM admins WHERE LOWER(email) = $1", [clean]);
+    return res.rowCount > 0;
+  }
+  return readLocalAdmins().some((a) => String(a.email).toLowerCase() === clean);
+}
+
+async function listAdmins() {
+  if (usePostgres()) {
+    const db = getPool();
+    const res = await db.query("SELECT email, added_by, created_at FROM admins ORDER BY created_at ASC");
+    return res.rows.map((r) => ({ email: r.email, addedBy: r.added_by, createdAt: r.created_at }));
+  }
+  return readLocalAdmins();
+}
+
+async function addAdmin(email, addedBy = "admin") {
+  const clean = String(email || "").trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) {
+    throw new Error("Please enter a valid Gmail/email address.");
+  }
+  if (usePostgres()) {
+    const db = getPool();
+    await db.query(
+      "INSERT INTO admins (email, added_by) VALUES ($1, $2) ON CONFLICT (email) DO NOTHING",
+      [clean, addedBy]
+    );
+    return { email: clean, addedBy };
+  }
+  const admins = readLocalAdmins();
+  if (!admins.some((a) => a.email === clean)) {
+    admins.push({ email: clean, addedBy, createdAt: new Date().toISOString() });
+    writeLocalAdmins(admins);
+  }
+  return { email: clean, addedBy };
+}
+
+async function removeAdmin(email) {
+  const clean = String(email || "").trim().toLowerCase();
+  if (clean === PRIMARY_ADMIN_EMAIL) {
+    throw new Error("Primary owner admin cannot be removed.");
+  }
+  if (usePostgres()) {
+    const db = getPool();
+    const res = await db.query("DELETE FROM admins WHERE LOWER(email) = $1", [clean]);
+    return res.rowCount > 0;
+  }
+  const admins = readLocalAdmins();
+  const next = admins.filter((a) => String(a.email).toLowerCase() !== clean);
+  if (next.length === admins.length) return false;
+  writeLocalAdmins(next);
+  return true;
+}
+
 module.exports = {
   initDb,
   saveOrder,
@@ -471,5 +574,10 @@ module.exports = {
   getProductById,
   createProduct,
   updateProduct,
-  deleteProduct
+  deleteProduct,
+  isAdminEmail,
+  listAdmins,
+  addAdmin,
+  removeAdmin,
+  PRIMARY_ADMIN_EMAIL
 };

@@ -16,7 +16,12 @@ const {
   listProducts,
   createProduct,
   updateProduct,
-  deleteProduct
+  deleteProduct,
+  isAdminEmail,
+  listAdmins,
+  addAdmin,
+  removeAdmin,
+  PRIMARY_ADMIN_EMAIL
 } = require("./db");
 
 const app = express();
@@ -465,11 +470,35 @@ app.post("/api/orders/verify-payment", async (req, res) => {
   }
 });
 
+function getGoogleClientId() {
+  return process.env.GOOGLE_CLIENT_ID || "517797546921-7ddpd07pnktls4j8kq7792fgns790cmo.apps.googleusercontent.com";
+}
+
+async function verifyGoogleIdToken(credential) {
+  if (!credential) {
+    throw new Error("Missing Google credential.");
+  }
+  const clientId = getGoogleClientId();
+  const verifyRes = await fetch(
+    `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`
+  );
+  if (!verifyRes.ok) {
+    throw new Error("Invalid Google token.");
+  }
+  const info = await verifyRes.json();
+  if (info.aud !== clientId || info.email_verified !== "true" || !info.email) {
+    throw new Error("Google account verification failed.");
+  }
+  return {
+    email: info.email.toLowerCase(),
+    name: info.name || info.email.split("@")[0],
+    picture: info.picture || ""
+  };
+}
+
 // Customer Google Auth & My Orders APIs
 app.get("/api/auth/config", (req, res) => {
-  res.json({
-    googleClientId: process.env.GOOGLE_CLIENT_ID || "517797546921-7ddpd07pnktls4j8kq7792fgns790cmo.apps.googleusercontent.com"
-  });
+  res.json({ googleClientId: getGoogleClientId() });
 });
 
 app.get("/api/auth/me", (req, res) => {
@@ -478,27 +507,12 @@ app.get("/api/auth/me", (req, res) => {
 
 app.post("/api/auth/google", async (req, res) => {
   try {
-    const { credential } = req.body || {};
-    if (!credential) {
-      return res.status(400).json({ error: "Missing Google credential." });
-    }
-    const clientId = process.env.GOOGLE_CLIENT_ID || "517797546921-7ddpd07pnktls4j8kq7792fgns790cmo.apps.googleusercontent.com";
-    const verifyRes = await fetch(
-      `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`
-    );
-    if (!verifyRes.ok) {
-      return res.status(401).json({ error: "Invalid Google token." });
-    }
-    const info = await verifyRes.json();
-    if (info.aud !== clientId || info.email_verified !== "true" || !info.email) {
-      return res.status(401).json({ error: "Google account verification failed." });
-    }
-
+    const info = await verifyGoogleIdToken(req.body?.credential);
     const user = {
       role: "customer",
-      email: info.email.toLowerCase(),
-      name: info.name || info.email.split("@")[0],
-      picture: info.picture || "",
+      email: info.email,
+      name: info.name,
+      picture: info.picture,
       exp: Date.now() + 1000 * 60 * 60 * 24 * 14
     };
     const token = signToken(user);
@@ -509,8 +523,7 @@ app.post("/api/auth/google", async (req, res) => {
     );
     res.json({ user: { email: user.email, name: user.name, picture: user.picture } });
   } catch (err) {
-    console.error("Google auth error:", err);
-    res.status(500).json({ error: "Could not sign in with Google." });
+    res.status(401).json({ error: err.message || "Could not sign in with Google." });
   }
 });
 
@@ -567,7 +580,73 @@ app.get("/admin", (req, res) => {
 
 // Admin Auth & Orders APIs
 app.get("/api/admin/session", (req, res) => {
-  res.json({ authenticated: isAdminAuthenticated(req) });
+  const cookies = parseCookies(req);
+  const payload = verifyToken(cookies.fp_admin_session);
+  const authenticated = Boolean(payload && payload.role === "admin");
+  res.json({
+    authenticated,
+    email: authenticated ? payload.email || "password-admin" : "",
+    googleClientId: getGoogleClientId()
+  });
+});
+
+app.post("/api/admin/google-login", adminLoginLimiter, async (req, res) => {
+  try {
+    const info = await verifyGoogleIdToken(req.body?.credential);
+    const allowed = await isAdminEmail(info.email);
+    if (!allowed) {
+      return res.status(403).json({
+        error: `Access denied: ${info.email} is not an authorized admin.`
+      });
+    }
+    const token = signToken({
+      role: "admin",
+      email: info.email,
+      exp: Date.now() + 1000 * 60 * 60 * 24 * 7
+    });
+    const isProd = process.env.NODE_ENV === "production";
+    res.setHeader(
+      "Set-Cookie",
+      `fp_admin_session=${encodeURIComponent(token)}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${60 * 60 * 24 * 7}${isProd ? "; Secure" : ""}`
+    );
+    res.json({ success: true, email: info.email });
+  } catch (err) {
+    res.status(401).json({ error: err.message || "Google admin login failed." });
+  }
+});
+
+// Admin Users Management APIs
+app.get("/api/admin/users", requireAdmin, async (req, res) => {
+  try {
+    const admins = await listAdmins();
+    res.json({ admins, primaryAdmin: PRIMARY_ADMIN_EMAIL });
+  } catch (err) {
+    res.status(500).json({ error: "Failed to load admin users." });
+  }
+});
+
+app.post("/api/admin/users", requireAdmin, async (req, res) => {
+  try {
+    const cookies = parseCookies(req);
+    const payload = verifyToken(cookies.fp_admin_session);
+    const addedBy = payload?.email || "admin";
+    const created = await addAdmin(req.body?.email, addedBy);
+    res.json({ success: true, admin: created });
+  } catch (err) {
+    res.status(400).json({ error: err.message || "Could not add admin user." });
+  }
+});
+
+app.delete("/api/admin/users/:email", requireAdmin, async (req, res) => {
+  try {
+    const removed = await removeAdmin(decodeURIComponent(req.params.email));
+    if (!removed) {
+      return res.status(404).json({ error: "Admin user not found." });
+    }
+    res.json({ success: true });
+  } catch (err) {
+    res.status(400).json({ error: err.message || "Could not remove admin user." });
+  }
 });
 
 app.post("/api/admin/login", adminLoginLimiter, (req, res) => {
