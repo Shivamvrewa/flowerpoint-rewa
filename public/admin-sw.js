@@ -26,7 +26,10 @@ self.addEventListener("push", (event) => {
       body: data.body,
       icon: "/images/admin-icon.svg",
       badge: "/images/admin-icon.svg",
-      vibrate: [200, 100, 200],
+      vibrate: [300, 100, 300, 100, 300],
+      tag: "fp-order-" + Date.now(),
+      renotify: true,
+      requireInteraction: true,
       data: { url: data.url || "/admin" }
     })
   );

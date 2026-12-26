@@ -651,6 +651,7 @@ els.dismissLiveAlertBtn.addEventListener("click", () => {
 
 els.refreshOrdersBtn.addEventListener("click", loadOrders);
 els.testPushBtn.addEventListener("click", async () => {
+  playOrderRingtone();
   const res = await fetch("/api/admin/test-push", { method: "POST" });
   const data = await res.json();
   if (!res.ok) {
