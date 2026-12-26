@@ -423,15 +423,18 @@ async function sendNewOrderPush(order) {
   ].join("\n");
 
   try {
-    await fetch(`https://ntfy.sh/${encodeURIComponent(topic)}`, {
+    const pushRes = await fetch(`https://ntfy.sh/${encodeURIComponent(topic)}`, {
       method: "POST",
       headers: {
-        Title: `New Flower Order ₹${order.total} - Rewa`,
+        Title: `New Flower Order Rs.${order.total} - Rewa`,
         Priority: "high",
         Tags: "bouquet,moneybag"
       },
       body
     });
+    if (!pushRes.ok) {
+      console.warn("ntfy push failed:", pushRes.status, await pushRes.text());
+    }
   } catch (err) {
     console.warn("ntfy push notification failed:", err.message);
   }
@@ -705,6 +708,28 @@ app.post("/api/admin/login", adminLoginLimiter, (req, res) => {
     `fp_admin_session=${encodeURIComponent(token)}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${60 * 60 * 24 * 7}${isProd ? "; Secure" : ""}`
   );
   res.json({ success: true });
+});
+
+app.post("/api/admin/test-push", requireAdmin, async (req, res) => {
+  const topic = String(process.env.NTFY_TOPIC || "").trim();
+  if (!topic) {
+    return res.status(400).json({ error: "NTFY_TOPIC is not set in Render Environment." });
+  }
+  await sendNewOrderPush({
+    orderId: "FP-REWA-TEST",
+    total: 599,
+    paymentStatus: "TEST",
+    items: [{ name: "Test Bouquet", qty: 1 }],
+    customer: {
+      recipientName: "Test Customer",
+      recipientPhone: "9876543210",
+      address: "Civil Lines, Rewa",
+      pincode: "486001",
+      deliveryDate: "Today",
+      deliverySlot: "Express 2-Hour Delivery"
+    }
+  });
+  res.json({ success: true, topic });
 });
 
 app.post("/api/admin/logout", (req, res) => {

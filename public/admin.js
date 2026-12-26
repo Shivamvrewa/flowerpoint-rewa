@@ -13,6 +13,7 @@ const els = {
   productsTab: document.getElementById("productsTab"),
   adminsTab: document.getElementById("adminsTab"),
   refreshOrdersBtn: document.getElementById("refreshOrdersBtn"),
+  testPushBtn: document.getElementById("testPushBtn"),
   statusFilters: document.getElementById("statusFilters"),
   ordersSummary: document.getElementById("ordersSummary"),
   ordersList: document.getElementById("ordersList"),
@@ -480,6 +481,15 @@ els.logoutBtn.addEventListener("click", async () => {
 });
 
 els.refreshOrdersBtn.addEventListener("click", loadOrders);
+els.testPushBtn.addEventListener("click", async () => {
+  const res = await fetch("/api/admin/test-push", { method: "POST" });
+  const data = await res.json();
+  if (!res.ok) {
+    alert(data.error || "Push test failed.");
+    return;
+  }
+  alert(`Test notification sent to topic: ${data.topic}`);
+});
 els.refreshProductsBtn.addEventListener("click", loadAdminProducts);
 
 els.statusFilters.addEventListener("click", (e) => {
