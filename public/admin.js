@@ -46,6 +46,42 @@ let knownOrderIds = new Set();
 let hasLoadedOrdersOnce = false;
 let latestAlertOrderId = "";
 let orderPollTimer = null;
+let audioCtx = null;
+
+function playOrderRingtone() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    if (!audioCtx) audioCtx = new AudioCtx();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+
+    const notes = [880, 1174.66, 1318.51, 1760];
+    notes.forEach((freq, idx) => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = freq;
+      const start = audioCtx.currentTime + idx * 0.14;
+      gain.gain.setValueAtTime(0.001, start);
+      gain.gain.exponentialRampToValueAtTime(0.28, start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.25);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(start);
+      osc.stop(start + 0.26);
+    });
+  } catch {}
+}
+
+// Unlock audio on first tap anywhere in Admin App
+document.addEventListener("pointerdown", () => {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    if (!audioCtx) audioCtx = new AudioCtx();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+  } catch {}
+}, { once: true });
 
 function escapeHtml(str) {
   return String(str || "")
@@ -161,6 +197,7 @@ function showMainScreenOrderAlert(order) {
   els.liveOrderAlertTitle.textContent = `🔔 Order Received! ${order.orderId} — ${formatINR(order.total)}`;
   els.liveOrderAlertBody.textContent = `${itemsText} • To: ${order.customer?.recipientName || ""} (${order.customer?.address || ""}, ${order.customer?.pincode || ""})`;
   els.liveOrderAlert.hidden = false;
+  playOrderRingtone();
 }
 
 async function loadOrders() {
