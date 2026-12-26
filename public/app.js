@@ -58,6 +58,15 @@ function formatINR(amount) {
   return `₹${Number(amount).toLocaleString("en-IN")}`;
 }
 
+function escapeHtml(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 function setDefaultDeliveryDate() {
   const today = new Date().toISOString().split("T")[0];
   els.deliveryDate.min = today;
@@ -94,22 +103,22 @@ function renderProducts() {
         return `
       <article class="product-card" style="${outOfStock ? "opacity: 0.78;" : ""}">
         <div class="product-media">
-          <img src="${p.image}" alt="${p.name} - Online Flower Delivery Rewa" loading="lazy" />
-          <span class="product-badge">${outOfStock ? "Out of Stock" : p.badge}</span>
+          <img src="${escapeHtml(p.image)}" alt="${escapeHtml(p.name)} - Online Flower Delivery Rewa" loading="lazy" />
+          <span class="product-badge">${outOfStock ? "Out of Stock" : escapeHtml(p.badge)}</span>
         </div>
         <div class="product-body">
           <div class="product-meta">
-            <span>★ ${p.rating} (${p.reviews})</span>
-            <span>⚡ ${p.deliveryTag}</span>
+            <span>★ ${escapeHtml(p.rating)} (${escapeHtml(p.reviews)})</span>
+            <span>⚡ ${escapeHtml(p.deliveryTag)}</span>
           </div>
-          <h3>${p.name}</h3>
-          <p class="product-desc">${p.description}</p>
+          <h3>${escapeHtml(p.name)}</h3>
+          <p class="product-desc">${escapeHtml(p.description)}</p>
           <div class="product-footer">
             <div>
               <span class="price-now">${formatINR(p.price)}</span>
               <span class="price-old">${formatINR(p.originalPrice)}</span>
             </div>
-            <button type="button" class="btn-primary add-to-cart-btn" data-id="${p.id}" ${outOfStock ? "disabled style='background:#9ca3af;cursor:not-allowed;'" : ""}>
+            <button type="button" class="btn-primary add-to-cart-btn" data-id="${escapeHtml(p.id)}" ${outOfStock ? "disabled style='background:#9ca3af;cursor:not-allowed;'" : ""}>
               ${outOfStock ? "Out of Stock" : "Add to Cart"}
             </button>
           </div>
@@ -217,13 +226,13 @@ function renderCart() {
       (item) => `
       <div class="cart-item">
         <div>
-          <strong>${item.name}</strong>
+          <strong>${escapeHtml(item.name)}</strong>
           <div>${formatINR(item.price)} each</div>
         </div>
         <div class="qty-controls">
-          <button type="button" data-id="${item.id}" data-delta="-1">−</button>
+          <button type="button" data-id="${escapeHtml(item.id)}" data-delta="-1">−</button>
           <span>${item.qty}</span>
-          <button type="button" data-id="${item.id}" data-delta="1">+</button>
+          <button type="button" data-id="${escapeHtml(item.id)}" data-delta="1">+</button>
         </div>
       </div>
     `
@@ -292,11 +301,11 @@ async function finalizeOrder(verificationPayload) {
   els.orderConfirmation.hidden = false;
   els.orderConfirmation.innerHTML = `
     <h3>🎉 Order Confirmed for Rewa!</h3>
-    <p><strong>Order ID:</strong> ${o.orderId} <small>(save this to track your order)</small></p>
-    <p><strong>Status:</strong> ${o.orderStatus || "Confirmed"}</p>
-    <p><strong>Payment Status:</strong> ${o.paymentStatus} (${formatINR(o.total)})</p>
-    <p><strong>Delivering to:</strong> ${o.customer.recipientName}, ${o.customer.address} (${o.customer.pincode})</p>
-    <p><strong>Slot:</strong> ${o.customer.deliveryDate} • ${o.customer.deliverySlot}</p>
+    <p><strong>Order ID:</strong> ${escapeHtml(o.orderId)} <small>(save this to track your order)</small></p>
+    <p><strong>Status:</strong> ${escapeHtml(o.orderStatus || "Confirmed")}</p>
+    <p><strong>Payment Status:</strong> ${escapeHtml(o.paymentStatus)} (${formatINR(o.total)})</p>
+    <p><strong>Delivering to:</strong> ${escapeHtml(o.customer.recipientName)}, ${escapeHtml(o.customer.address)} (${escapeHtml(o.customer.pincode)})</p>
+    <p><strong>Slot:</strong> ${escapeHtml(o.customer.deliveryDate)} • ${escapeHtml(o.customer.deliverySlot)}</p>
   `;
 }
 
@@ -433,14 +442,14 @@ els.trackOrderForm.addEventListener("submit", async (e) => {
   }
 
   const o = data.order;
-  const itemsText = (o.items || []).map((i) => `${i.name} × ${i.qty}`).join(", ");
+  const itemsText = (o.items || []).map((i) => `${escapeHtml(i.name)} × ${i.qty}`).join(", ");
   els.trackOrderResult.innerHTML = `
     <div class="order-confirmation">
-      <p style="margin:0 0 0.4rem;"><strong>Order ${o.orderId}</strong></p>
-      <p style="margin:0 0 0.4rem; font-size:1.05rem;"><strong>Status:</strong> ${o.orderStatus}</p>
+      <p style="margin:0 0 0.4rem;"><strong>Order ${escapeHtml(o.orderId)}</strong></p>
+      <p style="margin:0 0 0.4rem; font-size:1.05rem;"><strong>Status:</strong> ${escapeHtml(o.orderStatus)}</p>
       <p style="margin:0 0 0.3rem;"><strong>Items:</strong> ${itemsText}</p>
-      <p style="margin:0 0 0.3rem;"><strong>Total Paid:</strong> ${formatINR(o.total)} (${o.paymentStatus})</p>
-      <p style="margin:0;"><strong>Delivery:</strong> ${o.deliveryDate} • ${o.deliverySlot} (${o.pincode})</p>
+      <p style="margin:0 0 0.3rem;"><strong>Total Paid:</strong> ${formatINR(o.total)} (${escapeHtml(o.paymentStatus)})</p>
+      <p style="margin:0;"><strong>Delivery:</strong> ${escapeHtml(o.deliveryDate)} • ${escapeHtml(o.deliverySlot)} (${escapeHtml(o.pincode)})</p>
     </div>
   `;
 });
@@ -532,12 +541,12 @@ els.openMyOrdersBtn.addEventListener("click", async () => {
   }
   els.myOrdersList.innerHTML = orders
     .map((o) => {
-      const itemsText = (o.items || []).map((i) => `${i.name} × ${i.qty}`).join(", ");
+      const itemsText = (o.items || []).map((i) => `${escapeHtml(i.name)} × ${i.qty}`).join(", ");
       return `
         <div class="order-confirmation" style="margin-bottom:0.75rem;">
-          <p style="margin:0 0 0.3rem;"><strong>${o.orderId}</strong> • <strong>${o.orderStatus || "Confirmed"}</strong></p>
+          <p style="margin:0 0 0.3rem;"><strong>${escapeHtml(o.orderId)}</strong> • <strong>${escapeHtml(o.orderStatus || "Confirmed")}</strong></p>
           <p style="margin:0 0 0.25rem;">${itemsText}</p>
-          <p style="margin:0; font-size:0.88rem;">${formatINR(o.total)} (${o.paymentStatus}) • ${o.customer?.deliveryDate || ""} ${o.customer?.deliverySlot || ""}</p>
+          <p style="margin:0; font-size:0.88rem;">${formatINR(o.total)} (${escapeHtml(o.paymentStatus)}) • ${escapeHtml(o.customer?.deliveryDate || "")} ${escapeHtml(o.customer?.deliverySlot || "")}</p>
         </div>
       `;
     })

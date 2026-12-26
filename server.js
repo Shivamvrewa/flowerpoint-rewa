@@ -23,12 +23,46 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 const SITE_URL = (process.env.SITE_URL || `http://localhost:${PORT}`).replace(/\/$/, "");
 const ALLOWED_STATUSES = ["Confirmed", "Preparing", "Out for Delivery", "Delivered", "Cancelled"];
+const RUNTIME_FALLBACK_SECRET = crypto.randomBytes(32).toString("hex");
+
+app.set("trust proxy", 1);
+app.disable("x-powered-by");
+
+// Basic security headers
+app.use((req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "SAMEORIGIN");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  next();
+});
 
 app.use(express.json({ limit: "3mb" }));
 app.use(express.static(path.join(__dirname, "public")));
 
+function createRateLimiter({ windowMs, max }) {
+  const hits = new Map();
+  return (req, res, next) => {
+    const now = Date.now();
+    const key = req.ip || "unknown";
+    const entry = hits.get(key);
+    if (!entry || now > entry.resetAt) {
+      hits.set(key, { count: 1, resetAt: now + windowMs });
+      return next();
+    }
+    entry.count += 1;
+    if (entry.count > max) {
+      return res.status(429).json({ error: "Too many requests. Please try again in a few minutes." });
+    }
+    next();
+  };
+}
+
+const adminLoginLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 10 });
+const trackOrderLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 25 });
+
 function getSessionSecret() {
-  return process.env.SESSION_SECRET || process.env.RAZORPAY_KEY_SECRET || "fp-rewa-dev-secret";
+  return process.env.SESSION_SECRET || process.env.RAZORPAY_KEY_SECRET || RUNTIME_FALLBACK_SECRET;
 }
 
 function signToken(payload) {
@@ -269,7 +303,23 @@ app.post("/api/orders/create-payment", async (req, res) => {
       return res.status(400).json({ error: "Please fill in all required delivery details." });
     }
 
-    const totals = await calculateOrderTotals(items, addons, customer.pincode);
+    const sanitizedCustomer = {
+      senderName: String(customer.senderName).trim().slice(0, 80),
+      senderPhone: String(customer.senderPhone).replace(/\D/g, "").slice(-10),
+      recipientName: String(customer.recipientName).trim().slice(0, 80),
+      recipientPhone: String(customer.recipientPhone || customer.senderPhone).replace(/\D/g, "").slice(-10),
+      address: String(customer.address).trim().slice(0, 250),
+      pincode: String(customer.pincode).trim().slice(0, 6),
+      deliveryDate: String(customer.deliveryDate || "").trim().slice(0, 20),
+      deliverySlot: String(customer.deliverySlot || "").trim().slice(0, 80),
+      cardMessage: String(customer.cardMessage || "").trim().slice(0, 140)
+    };
+
+    if (sanitizedCustomer.senderPhone.length !== 10 || sanitizedCustomer.recipientPhone.length !== 10) {
+      return res.status(400).json({ error: "Please enter valid 10-digit mobile numbers." });
+    }
+
+    const totals = await calculateOrderTotals(items, addons, sanitizedCustomer.pincode);
     const localOrderId = `FP-REWA-${Date.now().toString().slice(-6)}`;
     const currentUser = getAuthenticatedUser(req);
     const userEmail = currentUser ? currentUser.email : "";
@@ -307,7 +357,7 @@ app.post("/api/orders/create-payment", async (req, res) => {
         razorpayOrderId: rzpOrder.id,
         localOrderId,
         userEmail,
-        customer,
+        customer: sanitizedCustomer,
         items: totals.resolvedItems,
         addons: totals.resolvedAddons,
         subtotal: totals.subtotal,
@@ -332,7 +382,7 @@ app.post("/api/orders/create-payment", async (req, res) => {
       razorpayOrderId: demoOrderId,
       localOrderId,
       userEmail,
-      customer,
+      customer: sanitizedCustomer,
       items: totals.resolvedItems,
       addons: totals.resolvedAddons,
       subtotal: totals.subtotal,
@@ -479,7 +529,7 @@ app.get("/api/orders/my-orders", async (req, res) => {
 });
 
 // API: Customer Order Status Tracking (requires Order ID + Phone)
-app.get("/api/orders/track", async (req, res) => {
+app.get("/api/orders/track", trackOrderLimiter, async (req, res) => {
   try {
     const { orderId, phone } = req.query;
     if (!orderId || !phone) {
@@ -520,8 +570,11 @@ app.get("/api/admin/session", (req, res) => {
   res.json({ authenticated: isAdminAuthenticated(req) });
 });
 
-app.post("/api/admin/login", (req, res) => {
-  const configuredPassword = process.env.ADMIN_PASSWORD || "flowerpoint123";
+app.post("/api/admin/login", adminLoginLimiter, (req, res) => {
+  const configuredPassword = process.env.ADMIN_PASSWORD || (process.env.NODE_ENV === "production" ? "" : "flowerpoint123");
+  if (!configuredPassword) {
+    return res.status(503).json({ error: "ADMIN_PASSWORD is not configured on the server." });
+  }
   const provided = String(req.body.password || "");
   if (
     provided.length !== configuredPassword.length ||
@@ -575,7 +628,11 @@ app.patch("/api/admin/orders/:orderId", requireAdmin, async (req, res) => {
 function sanitizeImage(img) {
   const s = String(img || "").trim();
   if (!s) return "/images/red-roses.svg";
-  if (s.startsWith("/images/") || s.startsWith("https://") || s.startsWith("http://") || s.startsWith("data:image/")) {
+  if (
+    s.startsWith("/images/") ||
+    s.startsWith("https://") ||
+    /^data:image\/(jpeg|jpg|png|webp|gif);base64,/i.test(s)
+  ) {
     return s;
   }
   return "/images/red-roses.svg";
