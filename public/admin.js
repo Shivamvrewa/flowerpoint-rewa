@@ -30,13 +30,22 @@ const els = {
   newAdminEmail: document.getElementById("newAdminEmail"),
   addAdminMsg: document.getElementById("addAdminMsg"),
   addAdminErr: document.getElementById("addAdminErr"),
-  adminsList: document.getElementById("adminsList")
+  adminsList: document.getElementById("adminsList"),
+  liveOrderAlert: document.getElementById("liveOrderAlert"),
+  liveOrderAlertTitle: document.getElementById("liveOrderAlertTitle"),
+  liveOrderAlertBody: document.getElementById("liveOrderAlertBody"),
+  verifyLiveOrderBtn: document.getElementById("verifyLiveOrderBtn"),
+  dismissLiveAlertBtn: document.getElementById("dismissLiveAlertBtn")
 };
 
 let cachedOrders = [];
 let cachedStatuses = ["Confirmed", "Preparing", "Out for Delivery", "Delivered", "Cancelled"];
 let activeStatusFilter = "All";
 let uploadedImageDataUrl = "";
+let knownOrderIds = new Set();
+let hasLoadedOrdersOnce = false;
+let latestAlertOrderId = "";
+let orderPollTimer = null;
 
 function escapeHtml(str) {
   return String(str || "")
@@ -139,6 +148,19 @@ async function showDashboard() {
   els.dashboardSection.hidden = false;
   els.logoutBtn.hidden = false;
   await Promise.all([loadOrders(), loadAdminProducts(), loadAdminUsers()]);
+  if (!orderPollTimer) {
+    orderPollTimer = setInterval(() => {
+      if (!els.dashboardSection.hidden) loadOrders();
+    }, 20000);
+  }
+}
+
+function showMainScreenOrderAlert(order) {
+  latestAlertOrderId = order.orderId;
+  const itemsText = (order.items || []).map((i) => `${i.name} × ${i.qty}`).join(", ");
+  els.liveOrderAlertTitle.textContent = `🔔 Order Received! ${order.orderId} — ${formatINR(order.total)}`;
+  els.liveOrderAlertBody.textContent = `${itemsText} • To: ${order.customer?.recipientName || ""} (${order.customer?.address || ""}, ${order.customer?.pincode || ""})`;
+  els.liveOrderAlert.hidden = false;
 }
 
 async function loadOrders() {
@@ -150,6 +172,18 @@ async function loadOrders() {
   const data = await res.json();
   cachedOrders = data.orders || [];
   cachedStatuses = data.statuses || cachedStatuses;
+
+  if (!hasLoadedOrdersOnce) {
+    cachedOrders.forEach((o) => knownOrderIds.add(o.orderId));
+    hasLoadedOrdersOnce = true;
+  } else {
+    const newOrders = cachedOrders.filter((o) => !knownOrderIds.has(o.orderId));
+    if (newOrders.length > 0) {
+      newOrders.forEach((o) => knownOrderIds.add(o.orderId));
+      showMainScreenOrderAlert(newOrders[0]);
+    }
+  }
+
   renderOrders();
 }
 
@@ -560,6 +594,23 @@ if (els.enablePushBtn) {
 }
 
 registerAdminServiceWorker();
+
+els.verifyLiveOrderBtn.addEventListener("click", async () => {
+  if (!latestAlertOrderId) return;
+  const res = await fetch(`/api/admin/orders/${encodeURIComponent(latestAlertOrderId)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ orderStatus: "Preparing" })
+  });
+  if (res.ok) {
+    els.liveOrderAlert.hidden = true;
+    await loadOrders();
+  }
+});
+
+els.dismissLiveAlertBtn.addEventListener("click", () => {
+  els.liveOrderAlert.hidden = true;
+});
 
 els.refreshOrdersBtn.addEventListener("click", loadOrders);
 els.testPushBtn.addEventListener("click", async () => {

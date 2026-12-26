@@ -73,6 +73,18 @@
         <button type="button" class="pill" id="tabAdminsBtn">Admin Users</button>
       </div>
 
+      <!-- Live New Order Alert Banner -->
+      <div id="liveOrderAlert" class="order-confirmation" style="margin-bottom:1.25rem; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:0.75rem;" hidden>
+        <div>
+          <strong id="liveOrderAlertTitle">🔔 New Order Received!</strong>
+          <div id="liveOrderAlertBody" style="font-size:0.9rem; margin-top:0.2rem;"></div>
+        </div>
+        <div style="display:flex; gap:0.5rem;">
+          <button type="button" id="verifyLiveOrderBtn" class="btn-primary">✓ Verify &amp; Mark Preparing</button>
+          <button type="button" id="dismissLiveAlertBtn" class="icon-btn">Dismiss</button>
+        </div>
+      </div>
+
       <!-- Orders Tab -->
       <div id="ordersTab">
         <div class="admin-bar">
