@@ -439,8 +439,8 @@ async function sendNewOrderPush(order) {
     await ensureWebPushReady();
     const subs = await listPushSubscriptions();
     const payload = JSON.stringify({
-      title: `New Flower Order Rs.${order.total} - Rewa`,
-      body: `${order.orderId} • ${itemsText} • ${order.customer?.address || "Rewa"}`,
+      title: `Order Received! Rs.${order.total}`,
+      body: `${order.orderId} • ${itemsText} • ${order.customer?.address || "Rewa"} (${order.customer?.pincode || ""})`,
       url: "/admin"
     });
     for (const sub of subs) {
@@ -472,7 +472,7 @@ async function sendNewOrderPush(order) {
     const pushRes = await fetch(`https://ntfy.sh/${encodeURIComponent(topic)}`, {
       method: "POST",
       headers: {
-        Title: `New Flower Order Rs.${order.total} - Rewa`,
+        Title: `Order Received! Rs.${order.total} (${order.orderId})`,
         Priority: "high",
         Tags: "bouquet,moneybag"
       },
