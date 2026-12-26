@@ -563,6 +563,7 @@ details p {
 
 .icon-btn {
   background: transparent;
+  color: var(--ink);
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 0.35rem 0.65rem;
@@ -714,6 +715,13 @@ details p {
 
 [hidden] {
   display: none !important;
+}
+
+#googleSignInWrap {
+  flex-shrink: 0;
+  min-height: 38px;
+  display: flex;
+  align-items: center;
 }
 
 .user-account-wrap {
