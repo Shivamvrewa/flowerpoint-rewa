@@ -408,6 +408,35 @@ app.post("/api/orders/create-payment", async (req, res) => {
   }
 });
 
+async function sendNewOrderPush(order) {
+  const topic = String(process.env.NTFY_TOPIC || "").trim();
+  if (!topic) return;
+
+  const itemsText = (order.items || []).map((i) => `${i.name} x${i.qty}`).join(", ");
+  const body = [
+    `Order: ${order.orderId}`,
+    `Total: ₹${order.total} (${order.paymentStatus})`,
+    `Items: ${itemsText}`,
+    `To: ${order.customer?.recipientName || ""} (${order.customer?.recipientPhone || ""})`,
+    `Address: ${order.customer?.address || ""}, ${order.customer?.pincode || ""}`,
+    `Slot: ${order.customer?.deliveryDate || ""} • ${order.customer?.deliverySlot || ""}`
+  ].join("\n");
+
+  try {
+    await fetch(`https://ntfy.sh/${encodeURIComponent(topic)}`, {
+      method: "POST",
+      headers: {
+        Title: `New Flower Order ₹${order.total} - Rewa`,
+        Priority: "high",
+        Tags: "bouquet,moneybag"
+      },
+      body
+    });
+  } catch (err) {
+    console.warn("ntfy push notification failed:", err.message);
+  }
+}
+
 // API: Verify Payment & Save Order
 app.post("/api/orders/verify-payment", async (req, res) => {
   try {
@@ -464,6 +493,7 @@ app.post("/api/orders/verify-payment", async (req, res) => {
     };
 
     await saveOrder(orderRecord);
+    sendNewOrderPush(orderRecord);
     res.json({ success: true, order: orderRecord });
   } catch (err) {
     res.status(400).json({ error: err.message || "Failed to verify order." });
