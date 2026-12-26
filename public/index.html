@@ -74,6 +74,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/styles.css" />
+  <script src="/theme.js"></script>
   <script src="https://checkout.razorpay.com/v1/checkout.js" defer></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -101,10 +102,12 @@
       </button>
 
       <div id="googleSignInWrap"></div>
-      <div id="userAccountWrap" hidden style="display:flex; align-items:center; gap:0.45rem;">
+      <div id="userAccountWrap" class="user-account-wrap" hidden>
         <button type="button" class="btn-secondary" id="openMyOrdersBtn" style="white-space: nowrap;"></button>
         <button type="button" class="icon-btn" id="userLogoutBtn" title="Sign out">Logout</button>
       </div>
+
+      <button type="button" class="theme-toggle" id="themeToggleBtn">🌙 Dark</button>
 
       <button class="cart-trigger" id="openCartBtn" aria-label="Open shopping cart">
         <span>🛒 Cart</span>

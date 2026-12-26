@@ -6,6 +6,7 @@
   <meta name="robots" content="noindex, nofollow" />
   <title>Admin Panel – FlowerPoint Rewa</title>
   <link rel="stylesheet" href="/styles.css" />
+  <script src="/theme.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <style>
     .admin-wrap { padding: 2rem 0 4rem; }
@@ -40,7 +41,8 @@
           <span class="brand-city">Admin</span>
         </div>
       </a>
-      <div style="margin-left: auto; display: flex; gap: 0.75rem;">
+      <div style="margin-left: auto; display: flex; align-items: center; gap: 0.75rem;">
+        <button type="button" class="theme-toggle" id="themeToggleBtn">🌙 Dark</button>
         <a href="/" class="btn-secondary">View Storefront</a>
         <button type="button" id="logoutBtn" class="btn-primary" hidden>Logout</button>
       </div>
