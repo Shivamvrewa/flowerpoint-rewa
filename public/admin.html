@@ -197,6 +197,26 @@
     </section>
   </main>
 
+  <!-- Full-Screen New Order Accept / Decline Overlay -->
+  <div class="modal-backdrop" id="orderActionOverlay" hidden>
+    <div class="modal-card" style="width: min(460px, 94%); border: 2px solid var(--accent);">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
+        <span class="stock-pill stock-in">🔔 NEW ORDER RECEIVED</span>
+        <button type="button" class="icon-btn" id="closeOrderOverlayBtn" aria-label="Close">✕</button>
+      </div>
+      <h2 id="overlayOrderTitle" style="margin:0.25rem 0 0.5rem;">Order Received!</h2>
+      <div id="overlayOrderDetails" style="font-size:0.95rem; line-height:1.5; margin-bottom:1.1rem;"></div>
+      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:0.75rem;">
+        <button type="button" id="acceptOrderOverlayBtn" class="btn-primary" style="background: var(--leaf); padding:0.85rem; font-size:1rem;">
+          ✅ Accept
+        </button>
+        <button type="button" id="declineOrderOverlayBtn" class="btn-primary" style="padding:0.85rem; font-size:1rem;">
+          ❌ Decline
+        </button>
+      </div>
+    </div>
+  </div>
+
   <script src="/admin.js"></script>
 </body>
 </html>

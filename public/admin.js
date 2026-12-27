@@ -35,7 +35,13 @@ const els = {
   liveOrderAlertTitle: document.getElementById("liveOrderAlertTitle"),
   liveOrderAlertBody: document.getElementById("liveOrderAlertBody"),
   verifyLiveOrderBtn: document.getElementById("verifyLiveOrderBtn"),
-  dismissLiveAlertBtn: document.getElementById("dismissLiveAlertBtn")
+  dismissLiveAlertBtn: document.getElementById("dismissLiveAlertBtn"),
+  orderActionOverlay: document.getElementById("orderActionOverlay"),
+  overlayOrderTitle: document.getElementById("overlayOrderTitle"),
+  overlayOrderDetails: document.getElementById("overlayOrderDetails"),
+  acceptOrderOverlayBtn: document.getElementById("acceptOrderOverlayBtn"),
+  declineOrderOverlayBtn: document.getElementById("declineOrderOverlayBtn"),
+  closeOrderOverlayBtn: document.getElementById("closeOrderOverlayBtn")
 };
 
 let cachedOrders = [];
@@ -197,6 +203,19 @@ function showMainScreenOrderAlert(order) {
   els.liveOrderAlertTitle.textContent = `🔔 Order Received! ${order.orderId} — ${formatINR(order.total)}`;
   els.liveOrderAlertBody.textContent = `${itemsText} • To: ${order.customer?.recipientName || ""} (${order.customer?.address || ""}, ${order.customer?.pincode || ""})`;
   els.liveOrderAlert.hidden = false;
+
+  if (els.orderActionOverlay) {
+    els.overlayOrderTitle.textContent = `${order.orderId} — ${formatINR(order.total)}`;
+    els.overlayOrderDetails.innerHTML = `
+      <p style="margin:0 0 0.35rem;"><strong>Items:</strong> ${escapeHtml(itemsText)}</p>
+      <p style="margin:0 0 0.35rem;"><strong>Payment:</strong> ${escapeHtml(order.paymentStatus)}</p>
+      <p style="margin:0 0 0.35rem;"><strong>Deliver To:</strong> ${escapeHtml(order.customer?.recipientName)} (${escapeHtml(order.customer?.recipientPhone)})</p>
+      <p style="margin:0 0 0.35rem;"><strong>Address:</strong> ${escapeHtml(order.customer?.address)} — ${escapeHtml(order.customer?.pincode)}</p>
+      <p style="margin:0;"><strong>Slot:</strong> ${escapeHtml(order.customer?.deliveryDate)} • ${escapeHtml(order.customer?.deliverySlot)}</p>
+    `;
+    els.orderActionOverlay.hidden = false;
+  }
+
   playOrderRingtone();
 }
 
@@ -632,18 +651,33 @@ if (els.enablePushBtn) {
 
 registerAdminServiceWorker();
 
-els.verifyLiveOrderBtn.addEventListener("click", async () => {
+async function handleOverlayDecision(newStatus) {
   if (!latestAlertOrderId) return;
   const res = await fetch(`/api/admin/orders/${encodeURIComponent(latestAlertOrderId)}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ orderStatus: "Preparing" })
+    body: JSON.stringify({ orderStatus: newStatus })
   });
   if (res.ok) {
+    els.orderActionOverlay.hidden = true;
     els.liveOrderAlert.hidden = true;
     await loadOrders();
+  } else {
+    alert("Could not update order status.");
+  }
+}
+
+els.acceptOrderOverlayBtn.addEventListener("click", () => handleOverlayDecision("Preparing"));
+els.declineOrderOverlayBtn.addEventListener("click", () => {
+  if (confirm("Decline and cancel this order?")) {
+    handleOverlayDecision("Cancelled");
   }
 });
+els.closeOrderOverlayBtn.addEventListener("click", () => {
+  els.orderActionOverlay.hidden = true;
+});
+
+els.verifyLiveOrderBtn.addEventListener("click", () => handleOverlayDecision("Preparing"));
 
 els.dismissLiveAlertBtn.addEventListener("click", () => {
   els.liveOrderAlert.hidden = true;

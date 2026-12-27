@@ -30,6 +30,10 @@ self.addEventListener("push", (event) => {
       tag: "fp-order-" + Date.now(),
       renotify: true,
       requireInteraction: true,
+      actions: [
+        { action: "accept", title: "✅ Accept" },
+        { action: "decline", title: "❌ Decline" }
+      ],
       data: { url: data.url || "/admin" }
     })
   );
