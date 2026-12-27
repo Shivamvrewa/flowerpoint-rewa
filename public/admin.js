@@ -190,6 +190,15 @@ async function showDashboard() {
   els.dashboardSection.hidden = false;
   els.logoutBtn.hidden = false;
   await Promise.all([loadOrders(), loadAdminProducts(), loadAdminUsers()]);
+  const urlParams = new URLSearchParams(window.location.search);
+  const targetOrderId = urlParams.get("orderId");
+  if (targetOrderId) {
+    const match = cachedOrders.find((o) => o.orderId === targetOrderId);
+    if (match) {
+      showMainScreenOrderAlert(match);
+    }
+    window.history.replaceState({}, "", "/admin");
+  }
   if (!orderPollTimer) {
     orderPollTimer = setInterval(() => {
       if (!els.dashboardSection.hidden) loadOrders();

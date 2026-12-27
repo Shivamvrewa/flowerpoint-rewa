@@ -441,7 +441,8 @@ async function sendNewOrderPush(order) {
     const payload = JSON.stringify({
       title: `Order Received! Rs.${order.total}`,
       body: `${order.orderId} • ${itemsText} • ${order.customer?.address || "Rewa"} (${order.customer?.pincode || ""})`,
-      url: "/admin"
+      orderId: order.orderId,
+      url: `/admin?orderId=${encodeURIComponent(order.orderId)}`
     });
     for (const sub of subs) {
       try {

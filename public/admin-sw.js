@@ -34,18 +34,25 @@ self.addEventListener("push", (event) => {
         { action: "accept", title: "✅ Accept" },
         { action: "decline", title: "❌ Decline" }
       ],
-      data: { url: data.url || "/admin" }
+      data: { url: data.url || "/admin", orderId: data.orderId || "" }
     })
   );
 });
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const targetUrl = event.notification.data?.url || "/admin";
+  const orderId = event.notification.data?.orderId || "";
+  const baseUrl = event.notification.data?.url || "/admin";
+  const targetUrl =
+    orderId && (event.action === "accept" || event.action === "decline")
+      ? `/admin?orderId=${encodeURIComponent(orderId)}&action=${event.action}`
+      : baseUrl;
+
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
       for (const client of clients) {
         if (client.url.includes("/admin") && "focus" in client) {
+          client.navigate(targetUrl);
           return client.focus();
         }
       }
