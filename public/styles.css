@@ -81,8 +81,10 @@
   box-sizing: border-box;
 }
 
+html,
 body {
   margin: 0;
+  overflow-x: hidden;
   font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   background: var(--bg);
   color: var(--ink);
@@ -101,8 +103,8 @@ h1, h2, h3, h4 {
 }
 
 .announcement-bar {
-  background: var(--ink);
-  color: #fff;
+  background: #1f1a1c;
+  color: #ffffff;
   text-align: center;
   padding: 0.55rem 1rem;
   font-size: 0.875rem;
@@ -501,9 +503,10 @@ details p {
 }
 
 .site-footer {
-  background: var(--ink);
+  background: #0d0a0c;
   color: #f9fafb;
-  padding: 1.75rem 0;
+  border-top: 1px solid var(--border);
+  padding: 1.75rem 0 4.5rem;
   text-align: center;
 }
 
@@ -603,6 +606,7 @@ details p {
   border-radius: 6px;
   border: 1px solid var(--border);
   background: var(--bg);
+  color: var(--ink);
   cursor: pointer;
 }
 
@@ -768,8 +772,16 @@ details p {
     padding: 0.45rem 0.75rem;
     font-size: 0.82rem;
   }
-  .product-grid {
+  .product-grid,
+  .admin-products-grid,
+  .order-grid {
     grid-template-columns: 1fr;
+  }
+  .whatsapp-float {
+    right: 12px;
+    bottom: 12px;
+    padding: 0.55rem 0.9rem;
+    font-size: 0.84rem;
   }
 }
 
