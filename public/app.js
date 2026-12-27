@@ -4,6 +4,7 @@ const state = {
   cart: JSON.parse(localStorage.getItem("fp_rewa_cart") || "[]"),
   selectedAddons: new Set(),
   activeOccasion: "All",
+  activeCategory: "All",
   searchQuery: "",
   deliveryFee: 0,
   pendingPaymentPayload: null
@@ -76,11 +77,12 @@ function setDefaultDeliveryDate() {
 async function loadCatalog() {
   const params = new URLSearchParams();
   if (state.activeOccasion !== "All") params.set("occasion", state.activeOccasion);
+  if (state.activeCategory !== "All") params.set("category", state.activeCategory);
   if (state.searchQuery.trim()) params.set("search", state.searchQuery.trim());
 
   const res = await fetch(`/api/products?${params.toString()}`);
   const data = await res.json();
-  if (state.products.length === 0 && state.activeOccasion === "All" && !state.searchQuery) {
+  if (state.products.length === 0 && state.activeOccasion === "All" && state.activeCategory === "All" && !state.searchQuery) {
     state.allProducts = data.products;
   }
   state.products = data.products;
@@ -392,7 +394,13 @@ els.occasionFilters.addEventListener("click", (e) => {
   if (!btn) return;
   els.occasionFilters.querySelectorAll(".pill").forEach((p) => p.classList.remove("active"));
   btn.classList.add("active");
-  state.activeOccasion = btn.dataset.occasion;
+  if (btn.dataset.category) {
+    state.activeCategory = btn.dataset.category;
+    state.activeOccasion = "All";
+  } else {
+    state.activeCategory = "All";
+    state.activeOccasion = btn.dataset.occasion || "All";
+  }
   loadCatalog();
 });
 

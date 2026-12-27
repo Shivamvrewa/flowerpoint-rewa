@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 320">
+  <rect width="400" height="320" rx="20" fill="#fff1f2"/>
+  <!-- Bouquet on left -->
+  <path d="M75 165 L175 165 L148 275 L102 275 Z" fill="#d6b38c"/>
+  <rect x="100" y="210" width="50" height="8" rx="4" fill="#be123c"/>
+  <circle cx="125" cy="108" r="22" fill="#e11d48"/><circle cx="98" cy="132" r="20" fill="#f43f5e"/><circle cx="152" cy="132" r="20" fill="#be123c"/><circle cx="125" cy="148" r="20" fill="#e11d48"/>
+  <!-- Cake on right -->
+  <ellipse cx="275" cy="268" rx="85" ry="16" fill="#e2e8f0"/>
+  <rect x="205" y="195" width="140" height="70" rx="12" fill="#4a2c2a"/>
+  <ellipse cx="275" cy="195" rx="70" ry="15" fill="#2d1817"/>
+  <circle cx="255" cy="188" r="9" fill="#e11d48"/><circle cx="275" cy="185" r="10" fill="#be123c"/><circle cx="295" cy="188" r="9" fill="#e11d48"/>
+</svg>

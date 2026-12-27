@@ -110,10 +110,54 @@ const PRODUCTS = [
     reviews: 53,
     image: "/images/white-basket.svg",
     description: "15 pristine white carnations arranged in a woven cane basket with fresh seasonal fillers."
+  },
+  {
+    id: "roses-chocolate-cake",
+    name: "12 Red Roses & Chocolate Truffle Cake (500g)",
+    category: "Flower & Cake",
+    occasions: ["Birthday", "Anniversary", "Romance"],
+    price: 1299,
+    originalPrice: 1549,
+    badge: "Most Popular Combo",
+    deliveryTag: "2-Hour Delivery",
+    rating: 4.9,
+    reviews: 128,
+    image: "/images/roses-cake-combo.svg",
+    description: "12 fresh red roses bouquet paired with a rich 500g eggless chocolate truffle cake for Rewa celebrations."
+  },
+  {
+    id: "mixed-bouquet-butterscotch",
+    name: "Sunshine Bouquet & Butterscotch Cake (500g)",
+    category: "Flower & Cake",
+    occasions: ["Birthday", "Congratulations", "Thank You"],
+    price: 1199,
+    originalPrice: 1449,
+    badge: "Birthday Special",
+    deliveryTag: "2-Hour Delivery",
+    rating: 4.8,
+    reviews: 89,
+    image: "/images/butterscotch-combo.svg",
+    description: "Colorful mixed gerbera & rose bouquet with a fresh 500g eggless butterscotch crunch cake."
+  },
+  {
+    id: "chocolate-truffle-cake",
+    name: "Rich Chocolate Truffle Cake (500g Eggless)",
+    category: "Cakes",
+    occasions: ["Birthday", "Anniversary", "Congratulations"],
+    price: 649,
+    originalPrice: 799,
+    badge: "100% Eggless",
+    deliveryTag: "2-Hour Delivery",
+    rating: 4.9,
+    reviews: 112,
+    image: "/images/chocolate-cake.svg",
+    description: "Moist, freshly baked 500g eggless chocolate truffle cake topped with dark chocolate ganache."
   }
 ];
 
 const ADDONS = [
+  { id: "eggless-chocolate-cake", name: "Eggless Chocolate Cake (500g)", price: 549 },
+  { id: "eggless-butterscotch-cake", name: "Eggless Butterscotch Cake (500g)", price: 499 },
   { id: "greeting-card", name: "Handwritten Premium Greeting Card", price: 49 },
   { id: "dairy-milk-silk", name: "Cadbury Dairy Milk Silk (150g)", price: 199 },
   { id: "glass-vase", name: "Clear Cylindrical Glass Vase", price: 299 }

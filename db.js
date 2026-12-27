@@ -146,6 +146,36 @@ async function initDb() {
     );
   `);
 
+  const cakeSeeded = await db.query("SELECT 1 FROM app_settings WHERE key = 'cake_products_seeded'");
+  if (cakeSeeded.rowCount === 0) {
+    const cakeIds = ["roses-chocolate-cake", "mixed-bouquet-butterscotch", "chocolate-truffle-cake"];
+    for (const p of SEED_PRODUCTS.filter((item) => cakeIds.includes(item.id))) {
+      await db.query(
+        `INSERT INTO products (id, name, category, occasions, price, original_price, badge, delivery_tag, rating, reviews, image, description, in_stock)
+         VALUES ($1, $2, $3, $4::jsonb, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+         ON CONFLICT (id) DO NOTHING`,
+        [
+          p.id,
+          p.name,
+          p.category,
+          JSON.stringify(p.occasions || []),
+          p.price,
+          p.originalPrice || p.price,
+          p.badge || "Fresh",
+          p.deliveryTag || "Same-Day",
+          p.rating || 4.9,
+          p.reviews || 1,
+          p.image,
+          p.description || "",
+          p.inStock !== false
+        ]
+      );
+    }
+    await db.query(
+      "INSERT INTO app_settings (key, value) VALUES ('cake_products_seeded', 'true'::jsonb) ON CONFLICT (key) DO NOTHING"
+    );
+  }
+
   console.log("Connected to PostgreSQL and verified orders, pending_orders, products, admins & push tables.");
 }
 

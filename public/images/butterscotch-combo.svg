@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 320">
+  <rect width="400" height="320" rx="20" fill="#fffbeb"/>
+  <!-- Bouquet on left -->
+  <path d="M75 165 L175 165 L148 275 L102 275 Z" fill="#fef3c7" stroke="#f59e0b" stroke-width="3"/>
+  <circle cx="125" cy="108" r="22" fill="#facc15"/><circle cx="98" cy="132" r="20" fill="#fb923c"/><circle cx="152" cy="132" r="20" fill="#f472b6"/><circle cx="125" cy="148" r="20" fill="#fde047"/>
+  <!-- Butterscotch cake on right -->
+  <ellipse cx="275" cy="268" rx="85" ry="16" fill="#e2e8f0"/>
+  <rect x="205" y="195" width="140" height="70" rx="12" fill="#f59e0b"/>
+  <ellipse cx="275" cy="195" rx="70" ry="15" fill="#fbbf24"/>
+  <circle cx="255" cy="190" r="8" fill="#fef3c7"/><circle cx="275" cy="188" r="9" fill="#fff"/><circle cx="295" cy="190" r="8" fill="#fef3c7"/>
+</svg>
