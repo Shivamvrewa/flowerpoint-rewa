@@ -772,3 +772,22 @@ details p {
     grid-template-columns: 1fr;
   }
 }
+
+.whatsapp-float {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 35;
+  background: #16a34a;
+  color: #ffffff;
+  text-decoration: none;
+  font-weight: 700;
+  font-size: 0.9rem;
+  padding: 0.7rem 1.05rem;
+  border-radius: 999px;
+  box-shadow: 0 10px 24px rgba(22, 163, 74, 0.35);
+}
+
+.whatsapp-float:hover {
+  background: #15803d;
+}
