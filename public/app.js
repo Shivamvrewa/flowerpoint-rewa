@@ -48,7 +48,11 @@ const els = {
   userLogoutBtn: document.getElementById("userLogoutBtn"),
   myOrdersModal: document.getElementById("myOrdersModal"),
   closeMyOrdersBtn: document.getElementById("closeMyOrdersBtn"),
-  myOrdersList: document.getElementById("myOrdersList")
+  myOrdersList: document.getElementById("myOrdersList"),
+  instaPopupModal: document.getElementById("instaPopupModal"),
+  closeInstaPopupBtn: document.getElementById("closeInstaPopupBtn"),
+  laterInstaBtn: document.getElementById("laterInstaBtn"),
+  visitInstaBtn: document.getElementById("visitInstaBtn")
 };
 
 function saveCart() {
@@ -568,6 +572,27 @@ els.closeMyOrdersBtn.addEventListener("click", () => {
   els.myOrdersModal.hidden = true;
 });
 
+function initInstaPopup() {
+  if (!els.instaPopupModal) return;
+  if (sessionStorage.getItem("fp_insta_popup_seen")) return;
+
+  setTimeout(() => {
+    if (!sessionStorage.getItem("fp_insta_popup_seen")) {
+      els.instaPopupModal.hidden = false;
+    }
+  }, 3000);
+
+  const dismiss = () => {
+    sessionStorage.setItem("fp_insta_popup_seen", "1");
+    els.instaPopupModal.hidden = true;
+  };
+
+  els.closeInstaPopupBtn.addEventListener("click", dismiss);
+  els.laterInstaBtn.addEventListener("click", dismiss);
+  els.visitInstaBtn.addEventListener("click", dismiss);
+}
+
 setDefaultDeliveryDate();
 loadCatalog();
 initGoogleAuth();
+initInstaPopup();
