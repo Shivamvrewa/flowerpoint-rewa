@@ -198,7 +198,7 @@ app.get("/robots.txt", (req, res) => {
   const baseUrl = getSiteUrl(req);
   res.type("text/plain");
   res.send(
-    `User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${baseUrl}/sitemap.xml\n`
+    `User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /admin\n\nSitemap: ${baseUrl}/sitemap.xml\n`
   );
 });
 
