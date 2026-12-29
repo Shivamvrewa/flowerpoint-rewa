@@ -52,7 +52,8 @@ const els = {
   instaPopupModal: document.getElementById("instaPopupModal"),
   closeInstaPopupBtn: document.getElementById("closeInstaPopupBtn"),
   laterInstaBtn: document.getElementById("laterInstaBtn"),
-  visitInstaBtn: document.getElementById("visitInstaBtn")
+  visitInstaBtn: document.getElementById("visitInstaBtn"),
+  visitInstaDecorBtn: document.getElementById("visitInstaDecorBtn")
 };
 
 function saveCart() {
@@ -590,6 +591,7 @@ function initInstaPopup() {
   els.closeInstaPopupBtn.addEventListener("click", dismiss);
   els.laterInstaBtn.addEventListener("click", dismiss);
   els.visitInstaBtn.addEventListener("click", dismiss);
+  if (els.visitInstaDecorBtn) els.visitInstaDecorBtn.addEventListener("click", dismiss);
 }
 
 setDefaultDeliveryDate();
